@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TimeTruth</string>
+    <string name="accessibility_service_label">TimeTruth Site &amp; Shorts Tracker</string>
+    <string name="accessibility_service_description">Reads only the active website URL in Brave/Chrome/Edge (e.g. reddit.com, youtube.com/shorts) and detects YouTube Shorts so TimeTruth can accurately separate wasted scrolling from useful browsing. All data stays 100% local on your phone and Wi-Fi PC.</string>
+</resources>

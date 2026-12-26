@@ -1,0 +1,10 @@
+# Build artifacts (keep dist/ binaries tracked)
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/local.properties
+android-app/*.iml
+.idea/
+.DS_Store
+*.log
+*.tmp

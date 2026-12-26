@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  body {
+    width: 290px;
+    margin: 0;
+    padding: 14px;
+    background: #0b0e14;
+    color: #eef2f8;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .title { font-weight: 800; font-size: 14px; display: flex; align-items: center; gap: 7px; }
+  .mark {
+    width: 22px; height: 22px; border-radius: 6px;
+    background: linear-gradient(135deg, #ff4d5a, #f59e0b);
+    color: #0b0e14; font-weight: 900; font-size: 11px;
+    display: grid; place-items: center;
+  }
+  .status { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; }
+  .status.ok { background: rgba(34,197,94,0.16); color: #4ade80; }
+  .status.off { background: rgba(255,77,90,0.16); color: #ff8e96; }
+  .hero {
+    background: #131a26;
+    border: 1px solid #222d40;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 10px;
+  }
+  .lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.09em; color: #ff6b76; font-weight: 700; }
+  .val { font-family: ui-monospace, Consolas, monospace; font-size: 28px; font-weight: 800; margin: 4px 0 6px; }
+  .split { font-size: 11.5px; color: #94a3b8; display: flex; justify-content: space-between; }
+  .now {
+    background: #10151f;
+    border: 1px solid #1e2636;
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 11px;
+    font-size: 12px;
+  }
+  .now-lbl { font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em; }
+  .now-val { font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  button {
+    width: 100%;
+    padding: 9px;
+    border-radius: 9px;
+    border: none;
+    background: #ff4d5a;
+    color: #fff;
+    font-weight: 700;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  button:hover { filter: brightness(1.08); }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="title"><span class="mark">TT</span> TimeTruth</div>
+    <span class="status off" id="connStatus">Checking…</span>
+  </div>
+  <div class="hero">
+    <div class="lbl" id="burnLabel">TIME BURNED TODAY</div>
+    <div class="val" id="totalBurn">--</div>
+    <div class="split">
+      <span>PC: <strong id="pcBurn">--</strong></span>
+      <span>Mobile: <strong id="mobBurn">--</strong></span>
+    </div>
+  </div>
+  <div class="now">
+    <div class="now-lbl">Current Tab Detected As</div>
+    <div class="now-val" id="tabNow">Checking…</div>
+  </div>
+  <button id="openDash">Open Full Dashboard →</button>
+  <script src="popup.js"></script>
+</body>
+</html>

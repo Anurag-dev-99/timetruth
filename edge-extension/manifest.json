@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "TimeTruth — Edge Shorts & Site Tracker",
+  "version": "1.0.0",
+  "description": "Sends only the active tab URL & title locally to TimeTruth.exe on 127.0.0.1 so YouTube Shorts is tracked separately from regular YouTube. 100% offline & local.",
+  "permissions": [
+    "tabs",
+    "alarms"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "TimeTruth",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
