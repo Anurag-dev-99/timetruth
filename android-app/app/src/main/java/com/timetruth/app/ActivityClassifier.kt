@@ -8,7 +8,9 @@ data class ClassifiedMobileActivity(
     val label: String,
     val app: String,
     val domain: String,
-    val title: String,
+    val subDetail: String = "",
+    val shortId: String = "",
+    val title: String = "",
     val isBurnDefault: Boolean,
     val source: String
 )
@@ -77,6 +79,30 @@ object ActivityClassifier {
         return false
     }
 
+    fun extractShortId(urlPath: String): String {
+        val parts = urlPath.trim('/').split('/').filter { it.isNotBlank() }
+        if (parts.size >= 2 && parts[0].equals("shorts", ignoreCase = true)) {
+            val id = parts[1].trim()
+            if (id.isNotEmpty() && id.length <= 32) return id
+        }
+        return ""
+    }
+
+    fun extractSubreddit(urlPath: String): String {
+        val parts = urlPath.trim('/').split('/').filter { it.isNotBlank() }
+        if (parts.size >= 2 && parts[0].equals("r", ignoreCase = true)) {
+            val sub = parts[1].trim()
+            if (sub.isNotEmpty() && sub.length <= 48) return "r/$sub"
+        }
+        if (parts.isNotEmpty()) {
+            when (parts[0].lowercase(Locale.US)) {
+                "popular" -> return "r/popular"
+                "all" -> return "r/all"
+            }
+        }
+        return "Home Feed"
+    }
+
     fun classify(
         packageName: String,
         browserUrl: String? = null,
@@ -90,26 +116,24 @@ object ActivityClassifier {
         val src = if (fromAccessibility) "accessibility" else "usage_stats"
         val cleanTitle = (title ?: "").trim().take(120)
 
-        // 1. Mobile Browsers (Brave, Chrome, Edge, Firefox, etc.)
         val browserName = browserPackages[pkg]
         if (browserName != null) {
             return classifyBrowser(browserName, browserUrl, cleanTitle, fromAccessibility)
         }
 
-        // 2. Native Reddit Apps
         if (redditPackages.contains(pkg)) {
             return ClassifiedMobileActivity(
                 target = "reddit",
                 label = "Reddit (App)",
                 app = "Reddit",
                 domain = "reddit.com",
+                subDetail = "Reddit App",
                 title = cleanTitle,
                 isBurnDefault = true,
                 source = src
             )
         }
 
-        // 3. Native YouTube / ReVanced Apps
         if (youtubePackages.contains(pkg)) {
             return if (youtubeIsShorts) {
                 ClassifiedMobileActivity(
@@ -134,21 +158,19 @@ object ActivityClassifier {
             }
         }
 
-        // 4. Other major social / streaming distraction apps
         when (pkg) {
-            "com.instagram.android" -> return ClassifiedMobileActivity("instagram", "Instagram (App)", "Instagram", "instagram.com", cleanTitle, true, src)
-            "com.twitter.android" -> return ClassifiedMobileActivity("twitter", "X / Twitter (App)", "X", "x.com", cleanTitle, true, src)
-            "com.zhiliaoapp.musically", "com.ss.android.ugc.trill" -> return ClassifiedMobileActivity("tiktok", "TikTok (App)", "TikTok", "tiktok.com", cleanTitle, true, src)
-            "com.facebook.katana", "com.facebook.lite" -> return ClassifiedMobileActivity("facebook", "Facebook (App)", "Facebook", "facebook.com", cleanTitle, true, src)
-            "com.snapchat.android" -> return ClassifiedMobileActivity("snapchat", "Snapchat (App)", "Snapchat", "snapchat.com", cleanTitle, true, src)
-            "com.instagram.barcelona" -> return ClassifiedMobileActivity("threads", "Threads (App)", "Threads", "threads.net", cleanTitle, true, src)
-            "tv.twitch.android.app" -> return ClassifiedMobileActivity("twitch", "Twitch (App)", "Twitch", "twitch.tv", cleanTitle, true, src)
-            "com.netflix.mediaclient" -> return ClassifiedMobileActivity("netflix", "Netflix (App)", "Netflix", "netflix.com", cleanTitle, true, src)
-            "in.startv.hotstar", "com.jio.media.ondemand" -> return ClassifiedMobileActivity("hotstar", "JioHotstar (App)", "JioHotstar", "hotstar.com", cleanTitle, true, src)
-            "com.amazon.avod.thirdpartyclient" -> return ClassifiedMobileActivity("primevideo", "Prime Video (App)", "Prime Video", "primevideo.com", cleanTitle, true, src)
+            "com.instagram.android" -> return ClassifiedMobileActivity("instagram", "Instagram (App)", "Instagram", "instagram.com", title = cleanTitle, isBurnDefault = true, source = src)
+            "com.twitter.android" -> return ClassifiedMobileActivity("twitter", "X / Twitter (App)", "X", "x.com", title = cleanTitle, isBurnDefault = true, source = src)
+            "com.zhiliaoapp.musically", "com.ss.android.ugc.trill" -> return ClassifiedMobileActivity("tiktok", "TikTok (App)", "TikTok", "tiktok.com", title = cleanTitle, isBurnDefault = true, source = src)
+            "com.facebook.katana", "com.facebook.lite" -> return ClassifiedMobileActivity("facebook", "Facebook (App)", "Facebook", "facebook.com", title = cleanTitle, isBurnDefault = true, source = src)
+            "com.snapchat.android" -> return ClassifiedMobileActivity("snapchat", "Snapchat (App)", "Snapchat", "snapchat.com", title = cleanTitle, isBurnDefault = true, source = src)
+            "com.instagram.barcelona" -> return ClassifiedMobileActivity("threads", "Threads (App)", "Threads", "threads.net", title = cleanTitle, isBurnDefault = true, source = src)
+            "tv.twitch.android.app" -> return ClassifiedMobileActivity("twitch", "Twitch (App)", "Twitch", "twitch.tv", title = cleanTitle, isBurnDefault = true, source = src)
+            "com.netflix.mediaclient" -> return ClassifiedMobileActivity("netflix", "Netflix (App)", "Netflix", "netflix.com", title = cleanTitle, isBurnDefault = true, source = src)
+            "in.startv.hotstar", "com.jio.media.ondemand" -> return ClassifiedMobileActivity("hotstar", "JioHotstar (App)", "JioHotstar", "hotstar.com", title = cleanTitle, isBurnDefault = true, source = src)
+            "com.amazon.avod.thirdpartyclient" -> return ClassifiedMobileActivity("primevideo", "Prime Video (App)", "Prime Video", "primevideo.com", title = cleanTitle, isBurnDefault = true, source = src)
         }
 
-        // 5. Generic non-distraction Android app (Neutral by default)
         val friendly = appDisplayName?.takeIf { it.isNotBlank() } ?: pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
         return ClassifiedMobileActivity(
             target = "mobile_app:${pkg.lowercase(Locale.US)}",
@@ -173,15 +195,19 @@ object ActivityClassifier {
 
         if (parsed != null) {
             val host = parsed.first
-            val pathLower = parsed.second.lowercase(Locale.US)
+            val rawPath = parsed.second
+            val pathLower = rawPath.lowercase(Locale.US)
 
             if (host == "youtube.com" || host == "youtu.be" || host.endsWith(".youtube.com")) {
                 return if (pathLower.startsWith("/shorts")) {
+                    val sid = extractShortId(rawPath)
                     ClassifiedMobileActivity(
                         target = "youtube_shorts",
                         label = "YouTube Shorts ($browserName)",
                         app = browserName,
                         domain = "youtube.com",
+                        subDetail = sid,
+                        shortId = sid,
                         title = title,
                         isBurnDefault = true,
                         source = src
@@ -200,11 +226,13 @@ object ActivityClassifier {
             }
 
             if (host == "reddit.com" || host == "redd.it" || host.endsWith(".reddit.com")) {
+                val sub = extractSubreddit(rawPath)
                 return ClassifiedMobileActivity(
                     target = "reddit",
                     label = "Reddit ($browserName)",
                     app = browserName,
                     domain = "reddit.com",
+                    subDetail = sub,
                     title = title,
                     isBurnDefault = true,
                     source = src
@@ -212,28 +240,27 @@ object ActivityClassifier {
             }
 
             if (host == "instagram.com" || host.endsWith(".instagram.com")) {
-                return ClassifiedMobileActivity("instagram", "Instagram ($browserName)", browserName, "instagram.com", title, true, src)
+                return ClassifiedMobileActivity("instagram", "Instagram ($browserName)", browserName, "instagram.com", title = title, isBurnDefault = true, source = src)
             }
             if (host == "x.com" || host == "twitter.com" || host.endsWith(".twitter.com")) {
-                return ClassifiedMobileActivity("twitter", "X / Twitter ($browserName)", browserName, host, title, true, src)
+                return ClassifiedMobileActivity("twitter", "X / Twitter ($browserName)", browserName, host, title = title, isBurnDefault = true, source = src)
             }
             if (host == "facebook.com" || host == "fb.com" || host.endsWith(".facebook.com")) {
-                return ClassifiedMobileActivity("facebook", "Facebook ($browserName)", browserName, "facebook.com", title, true, src)
+                return ClassifiedMobileActivity("facebook", "Facebook ($browserName)", browserName, "facebook.com", title = title, isBurnDefault = true, source = src)
             }
             if (host == "threads.net") {
-                return ClassifiedMobileActivity("threads", "Threads ($browserName)", browserName, "threads.net", title, true, src)
+                return ClassifiedMobileActivity("threads", "Threads ($browserName)", browserName, "threads.net", title = title, isBurnDefault = true, source = src)
             }
             if (host == "twitch.tv" || host.endsWith(".twitch.tv")) {
-                return ClassifiedMobileActivity("twitch", "Twitch ($browserName)", browserName, "twitch.tv", title, true, src)
+                return ClassifiedMobileActivity("twitch", "Twitch ($browserName)", browserName, "twitch.tv", title = title, isBurnDefault = true, source = src)
             }
             if (host == "netflix.com") {
-                return ClassifiedMobileActivity("netflix", "Netflix ($browserName)", browserName, "netflix.com", title, true, src)
+                return ClassifiedMobileActivity("netflix", "Netflix ($browserName)", browserName, "netflix.com", title = title, isBurnDefault = true, source = src)
             }
             if (host == "hotstar.com" || host == "jiocinema.com") {
-                return ClassifiedMobileActivity("hotstar", "JioHotstar ($browserName)", browserName, host, title, true, src)
+                return ClassifiedMobileActivity("hotstar", "JioHotstar ($browserName)", browserName, host, title = title, isBurnDefault = true, source = src)
             }
 
-            // Other website in Brave/Chrome -> neutral by default
             return ClassifiedMobileActivity(
                 target = "site:$host",
                 label = "$host ($browserName)",
@@ -245,7 +272,6 @@ object ActivityClassifier {
             )
         }
 
-        // No URL available (Accessibility off or blank tab)
         val key = "${browserName.lowercase(Locale.US)}_other"
         return ClassifiedMobileActivity(
             target = key,
@@ -258,12 +284,6 @@ object ActivityClassifier {
         )
     }
 
-    /**
-     * Extracts normalized (host, path) from Android browser URL bar strings such as:
-     *  - "m.youtube.com/shorts/abc123"
-     *  - "https://www.reddit.com/r/india/"
-     *  - "reddit.com"
-     */
     fun parseHostAndPath(raw: String): Pair<String, String>? {
         val cleaned = raw.trim()
         if (cleaned.isEmpty() || cleaned.contains(' ')) return null
@@ -283,7 +303,6 @@ object ActivityClassifier {
             val path = uri.rawPath ?: ""
             Pair(host, path)
         } catch (_: Exception) {
-            // Simple fallback parser if URL bar contains unescaped characters
             val stripped = cleaned.substringAfter("://")
             val hostPart = stripped.substringBefore('/').substringBefore('?').substringBefore(':')
             val host = normalizeHost(hostPart)

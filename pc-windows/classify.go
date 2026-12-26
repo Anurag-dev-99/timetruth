@@ -7,11 +7,13 @@ import (
 
 // ClassifiedActivity holds the normalized tracking identity of an active screen state.
 type ClassifiedActivity struct {
-	Target string
-	Label  string
-	App    string
-	Domain string
-	Title  string
+	Target    string
+	Label     string
+	App       string
+	Domain    string
+	SubDetail string // e.g. "r/india", "Home Feed", or Short video ID
+	ShortID   string // non-empty when viewing a specific YouTube Short (/shorts/<id>)
+	Title     string
 }
 
 var defaultBurnTargets = map[string]bool{
@@ -32,42 +34,42 @@ var defaultBurnTargets = map[string]bool{
 }
 
 var defaultProductiveTargets = map[string]bool{
-	"app:code.exe":            true,
-	"app:cursor.exe":          true,
-	"app:windsurf.exe":        true,
-	"app:idea64.exe":          true,
-	"app:pycharm64.exe":       true,
-	"app:goland64.exe":        true,
-	"app:webstorm64.exe":      true,
-	"app:studio64.exe":        true,
-	"app:devenv.exe":          true,
-	"app:windowsterminal.exe": true,
-	"app:wt.exe":              true,
-	"app:powershell.exe":      true,
-	"app:pwsh.exe":            true,
-	"app:cmd.exe":             true,
-	"app:obsidian.exe":        true,
-	"app:notion.exe":          true,
-	"app:anki.exe":            true,
-	"app:winword.exe":         true,
-	"app:excel.exe":           true,
-	"app:powerpnt.exe":        true,
-	"app:figma.exe":           true,
-	"app:postman.exe":         true,
-	"app:sublime_text.exe":    true,
-	"app:notepad++.exe":       true,
-	"site:github.com":         true,
-	"site:gitlab.com":         true,
-	"site:stackoverflow.com":  true,
+	"app:code.exe":               true,
+	"app:cursor.exe":             true,
+	"app:windsurf.exe":           true,
+	"app:idea64.exe":             true,
+	"app:pycharm64.exe":          true,
+	"app:goland64.exe":           true,
+	"app:webstorm64.exe":         true,
+	"app:studio64.exe":           true,
+	"app:devenv.exe":             true,
+	"app:windowsterminal.exe":    true,
+	"app:wt.exe":                 true,
+	"app:powershell.exe":         true,
+	"app:pwsh.exe":               true,
+	"app:cmd.exe":                true,
+	"app:obsidian.exe":           true,
+	"app:notion.exe":             true,
+	"app:anki.exe":               true,
+	"app:winword.exe":            true,
+	"app:excel.exe":              true,
+	"app:powerpnt.exe":           true,
+	"app:figma.exe":              true,
+	"app:postman.exe":            true,
+	"app:sublime_text.exe":       true,
+	"app:notepad++.exe":          true,
+	"site:github.com":            true,
+	"site:gitlab.com":            true,
+	"site:stackoverflow.com":     true,
 	"site:developer.mozilla.org": true,
-	"site:chatgpt.com":        true,
-	"site:claude.ai":          true,
-	"site:gemini.google.com":  true,
-	"site:docs.google.com":    true,
-	"site:leetcode.com":       true,
-	"site:kaggle.com":         true,
-	"site:notion.so":          true,
-	"site:linear.app":         true,
+	"site:chatgpt.com":           true,
+	"site:claude.ai":             true,
+	"site:gemini.google.com":     true,
+	"site:docs.google.com":       true,
+	"site:leetcode.com":          true,
+	"site:kaggle.com":            true,
+	"site:notion.so":             true,
+	"site:linear.app":            true,
 }
 
 // EffectiveCategory resolves the category for a target, honoring user overrides first.
@@ -129,6 +131,39 @@ func IsBrowserProcess(exe string) (bool, string) {
 	}
 }
 
+// ExtractShortID extracts the unique video ID from a YouTube Shorts path like /shorts/dQw4w9WgXcQ.
+func ExtractShortID(urlPath string) string {
+	parts := strings.Split(strings.Trim(urlPath, "/"), "/")
+	if len(parts) >= 2 && strings.EqualFold(parts[0], "shorts") {
+		id := strings.TrimSpace(parts[1])
+		if id != "" && len(id) <= 32 {
+			return id
+		}
+	}
+	return ""
+}
+
+// ExtractSubreddit extracts "r/<name>" from a Reddit path, or "Home Feed" if browsing Reddit front page.
+func ExtractSubreddit(urlPath string) string {
+	parts := strings.Split(strings.Trim(urlPath, "/"), "/")
+	if len(parts) >= 2 && strings.EqualFold(parts[0], "r") {
+		sub := strings.TrimSpace(parts[1])
+		if sub != "" && len(sub) <= 48 {
+			return "r/" + sub
+		}
+	}
+	if len(parts) >= 1 {
+		first := strings.ToLower(parts[0])
+		switch first {
+		case "popular":
+			return "r/popular"
+		case "all":
+			return "r/all"
+		}
+	}
+	return "Home Feed"
+}
+
 // ClassifyURL turns a browser URL + browser display name into a clean ClassifiedActivity.
 func ClassifyURL(rawURL, title, browserName string) ClassifiedActivity {
 	if browserName == "" {
@@ -149,7 +184,6 @@ func ClassifyURL(rawURL, title, browserName string) ClassifiedActivity {
 		return ClassifyBrowserTitle(title, browserName)
 	}
 
-	// Ignore internal browser pages and TimeTruth's own local dashboard.
 	scheme := strings.ToLower(u.Scheme)
 	host := normalizeHost(u.Hostname())
 	pathLower := strings.ToLower(u.Path)
@@ -173,15 +207,18 @@ func ClassifyURL(rawURL, title, browserName string) ClassifiedActivity {
 		}
 	}
 
-	// YouTube & YouTube Shorts (exact path match!)
+	// YouTube & YouTube Shorts (exact path + unique Short video ID!)
 	if host == "youtube.com" || host == "youtu.be" || strings.HasSuffix(host, ".youtube.com") {
 		if strings.HasPrefix(pathLower, "/shorts") {
+			sid := ExtractShortID(u.Path)
 			return ClassifiedActivity{
-				Target: "youtube_shorts",
-				Label:  "YouTube Shorts (" + browserName + ")",
-				App:    browserName,
-				Domain: "youtube.com",
-				Title:  cleanTitle,
+				Target:    "youtube_shorts",
+				Label:     "YouTube Shorts (" + browserName + ")",
+				App:       browserName,
+				Domain:    "youtube.com",
+				SubDetail: sid,
+				ShortID:   sid,
+				Title:     cleanTitle,
 			}
 		}
 		return ClassifiedActivity{
@@ -193,18 +230,19 @@ func ClassifyURL(rawURL, title, browserName string) ClassifiedActivity {
 		}
 	}
 
-	// Reddit
+	// Reddit (with subreddit extraction!)
 	if host == "reddit.com" || host == "redd.it" || strings.HasSuffix(host, ".reddit.com") {
+		sub := ExtractSubreddit(u.Path)
 		return ClassifiedActivity{
-			Target: "reddit",
-			Label:  "Reddit (" + browserName + ")",
-			App:    browserName,
-			Domain: "reddit.com",
-			Title:  cleanTitle,
+			Target:    "reddit",
+			Label:     "Reddit (" + browserName + ")",
+			App:       browserName,
+			Domain:    "reddit.com",
+			SubDetail: sub,
+			Title:     cleanTitle,
 		}
 	}
 
-	// Other common distraction platforms
 	switch {
 	case host == "instagram.com" || strings.HasSuffix(host, ".instagram.com"):
 		return ClassifiedActivity{Target: "instagram", Label: "Instagram (" + browserName + ")", App: browserName, Domain: "instagram.com", Title: cleanTitle}
@@ -261,7 +299,6 @@ func ClassifyBrowserTitle(title, browserName string) ClassifiedActivity {
 		}
 	}
 
-	// Best-effort Shorts detection from title (extension provides 100% accuracy).
 	if strings.Contains(lower, "youtube") {
 		if strings.Contains(lower, "#shorts") || strings.Contains(lower, "youtube shorts") || strings.HasPrefix(lower, "shorts - youtube") {
 			return ClassifiedActivity{
@@ -282,12 +319,14 @@ func ClassifyBrowserTitle(title, browserName string) ClassifiedActivity {
 	}
 
 	if strings.Contains(lower, "reddit") || strings.Contains(lower, " : r/") || strings.HasPrefix(lower, "r/") {
+		sub := extractSubredditFromTitle(cleanTitle)
 		return ClassifiedActivity{
-			Target: "reddit",
-			Label:  "Reddit (" + browserName + ")",
-			App:    browserName,
-			Domain: "reddit.com",
-			Title:  cleanTitle,
+			Target:    "reddit",
+			Label:     "Reddit (" + browserName + ")",
+			App:       browserName,
+			Domain:    "reddit.com",
+			SubDetail: sub,
+			Title:     cleanTitle,
 		}
 	}
 	if strings.Contains(lower, "instagram") {
@@ -312,6 +351,23 @@ func ClassifyBrowserTitle(title, browserName string) ClassifiedActivity {
 		App:    browserName,
 		Title:  cleanTitle,
 	}
+}
+
+func extractSubredditFromTitle(title string) string {
+	idx := strings.Index(strings.ToLower(title), "r/")
+	if idx < 0 {
+		return "Home Feed"
+	}
+	rest := title[idx+2:]
+	end := strings.IndexAny(rest, " :/|-–—·\t")
+	if end >= 0 {
+		rest = rest[:end]
+	}
+	rest = strings.TrimSpace(rest)
+	if rest == "" || len(rest) > 48 {
+		return "Home Feed"
+	}
+	return "r/" + rest
 }
 
 // ClassifyDesktopApp turns a non-browser Windows process + title into a ClassifiedActivity.

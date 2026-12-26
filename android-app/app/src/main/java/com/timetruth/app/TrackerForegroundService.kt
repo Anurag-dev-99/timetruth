@@ -38,7 +38,9 @@ import java.util.concurrent.atomic.AtomicInteger
 class TrackerForegroundService : Service() {
 
     companion object {
-        const val CHANNEL_ID = "timetruth_live_channel"
+        // v2 channel uses IMPORTANCE_DEFAULT with null sound & no vibration so the live counter icon
+        // stays visible in the status bar and main notification shade instead of getting hidden under Silent.
+        const val CHANNEL_ID = "timetruth_live_v2"
         const val NOTIF_ID = 4201
         const val ACTION_STATE_UPDATED = "com.timetruth.app.STATE_UPDATED"
         const val ACTION_SYNC_NOW = "com.timetruth.app.SYNC_NOW"
@@ -109,10 +111,12 @@ class TrackerForegroundService : Service() {
     private var screenReceiverRegistered = false
     private var networkCallbackRegistered = false
 
+    // Ultra-light battery mode: stop polling completely on SCREEN_OFF and resume instantly on unlock/SCREEN_ON!
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
+                    stopPollingLoop()
                     scope.launch {
                         finalizeActiveSession(System.currentTimeMillis())
                         currentActivityLabel = "Screen off"
@@ -123,6 +127,9 @@ class TrackerForegroundService : Service() {
                 }
                 Intent.ACTION_USER_PRESENT, Intent.ACTION_SCREEN_ON -> {
                     lastUsageQueryMs = 0L
+                    if (isScreenUnlocked()) {
+                        startPollingLoop()
+                    }
                 }
             }
         }
@@ -145,6 +152,7 @@ class TrackerForegroundService : Service() {
         prefs = PrefsStore(this)
         db = SessionDbHelper(this)
         ensureNotificationChannel()
+        NightlySummaryReceiver.scheduleOrCancel(this, prefs.nightlyRecapEnabled)
         isServiceRunning = true
 
         val notif = buildNotification()
@@ -156,7 +164,11 @@ class TrackerForegroundService : Service() {
 
         registerScreenReceiver()
         registerWifiCallback()
-        startPollingLoop()
+
+        scope.launch { db.pruneOldSynced(45) }
+        if (isScreenUnlocked()) {
+            startPollingLoop()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -184,7 +196,7 @@ class TrackerForegroundService : Service() {
         isServiceRunning = false
         unregisterScreenReceiver()
         unregisterWifiCallback()
-        pollJob?.cancel()
+        stopPollingLoop()
         try {
             finalizeActiveSession(System.currentTimeMillis())
         } catch (_: Exception) {
@@ -195,37 +207,35 @@ class TrackerForegroundService : Service() {
         super.onDestroy()
     }
 
+    @Synchronized
     private fun startPollingLoop() {
-        pollJob?.cancel()
+        if (pollJob?.isActive == true) return
         pollJob = scope.launch {
-            db.pruneOldSynced(45)
             while (isActive) {
+                if (!isScreenUnlocked()) {
+                    finalizeActiveSession(System.currentTimeMillis())
+                    currentActivityLabel = "Screen locked"
+                    updateNotification(force = true)
+                    notifyUi()
+                    break // Exit loop cleanly; screenReceiver will restart on unlock!
+                }
                 try {
                     tickOnce()
                 } catch (_: Exception) {
                 }
-                delay(2000L)
+                delay(2500L)
             }
         }
     }
 
+    @Synchronized
+    private fun stopPollingLoop() {
+        pollJob?.cancel()
+        pollJob = null
+    }
+
     private fun tickOnce() {
         val now = System.currentTimeMillis()
-        val unlocked = isScreenUnlocked()
-
-        if (!unlocked) {
-            if (activeSession != null) {
-                finalizeActiveSession(now)
-                currentActivityLabel = "Screen off"
-                syncWithPc(force = true, screenActive = false)
-                updateNotification(force = true)
-                notifyUi()
-            } else if (now - lastSyncAttemptMs > 60_000L) {
-                syncWithPc(force = false, screenActive = false)
-            }
-            return
-        }
-
         val pkg = detectForegroundPackage(now)
         if (pkg.isNullOrBlank() || ActivityClassifier.isIgnoredPackage(pkg)) {
             finalizeActiveSession(now)
@@ -266,25 +276,41 @@ class TrackerForegroundService : Service() {
             return
         }
 
-        currentActivityLabel = classified.label
+        currentActivityLabel = if (classified.target == "reddit" && classified.subDetail.startsWith("r/")) {
+            "${classified.label} · ${classified.subDetail}"
+        } else {
+            classified.label
+        }
         recordActiveSample(classified, now)
         maybePeriodicSyncAndNotif(now, screenActive = true)
     }
 
     private fun recordActiveSample(classified: ClassifiedMobileActivity, now: Long) {
         val cur = activeSession
+        val sameSub = !(classified.target == "reddit" && cur != null && cur.subDetail != classified.subDetail)
+
         val sameSession = cur != null &&
             cur.target == classified.target &&
             cur.label == classified.label &&
+            sameSub &&
             (now - cur.endMs) <= 12_000L &&
             sameLocalDay(cur.startMs, now)
 
         if (sameSession && cur != null) {
+            val nextIds = if (classified.shortId.isNotBlank() && !cur.shortIds.contains(classified.shortId)) {
+                (cur.shortIds + classified.shortId).take(300)
+            } else {
+                cur.shortIds
+            }
+            val nextShortsCnt = maxOf(cur.shortsCount, nextIds.size)
             val updated = cur.copy(
                 endMs = now,
                 durationSec = maxOf(1L, (now - cur.startMs) / 1000L),
+                subDetail = classified.subDetail.ifBlank { cur.subDetail },
                 title = classified.title.ifBlank { cur.title },
-                source = if (classified.source == "accessibility") "accessibility" else cur.source
+                source = if (classified.source == "accessibility") "accessibility" else cur.source,
+                shortIds = nextIds,
+                shortsCount = nextShortsCnt
             )
             activeSession = updated
             activeClassified = classified
@@ -292,24 +318,28 @@ class TrackerForegroundService : Service() {
         } else {
             finalizeActiveSession(now)
             val id = "mob-$now-${sessionSeq.getAndIncrement()}"
+            val initialIds = if (classified.shortId.isNotBlank()) listOf(classified.shortId) else emptyList()
             val fresh = LocalSession(
                 id = id,
                 target = classified.target,
                 label = classified.label,
                 app = classified.app,
                 domain = classified.domain,
+                subDetail = classified.subDetail,
                 title = classified.title,
-                startMs = now - 2000L,
+                startMs = now - 2500L,
                 endMs = now,
                 durationSec = 2L,
                 source = classified.source,
-                isBurn = classified.isBurnDefault
+                isBurn = classified.isBurnDefault,
+                shortIds = initialIds,
+                shortsCount = initialIds.size
             )
             activeSession = fresh
             activeClassified = classified
             db.upsertSession(fresh)
-            // Trigger immediate sync on app/site switch if on Wi-Fi
             syncWithPc(force = true, screenActive = true)
+            checkLocalMilestones()
             updateNotification(force = true)
             notifyUi()
         }
@@ -319,7 +349,7 @@ class TrackerForegroundService : Service() {
         val cur = activeSession ?: return
         activeSession = null
         activeClassified = null
-        val endMs = if (now > cur.endMs && (now - cur.endMs) <= 4000L) now else cur.endMs
+        val endMs = if (now > cur.endMs && (now - cur.endMs) <= 4500L) now else cur.endMs
         val finalSess = cur.copy(
             endMs = endMs,
             durationSec = maxOf(1L, (endMs - cur.startMs) / 1000L)
@@ -329,17 +359,49 @@ class TrackerForegroundService : Service() {
 
     private fun maybePeriodicSyncAndNotif(now: Long, screenActive: Boolean) {
         val backoffMs = when {
-            consecutiveSyncFailures == 0 -> 6_000L
-            consecutiveSyncFailures == 1 -> 15_000L
-            consecutiveSyncFailures == 2 -> 30_000L
-            else -> 60_000L
+            consecutiveSyncFailures == 0 -> 10_000L
+            consecutiveSyncFailures == 1 -> 20_000L
+            consecutiveSyncFailures == 2 -> 40_000L
+            else -> 75_000L
         }
         if (now - lastSyncAttemptMs >= backoffMs) {
             syncWithPc(force = false, screenActive = screenActive)
         }
         if (now - lastNotifUpdateMs >= 8_000L) {
+            checkLocalMilestones()
             updateNotification(force = false)
             notifyUi()
+        }
+    }
+
+    private fun checkLocalMilestones() {
+        if (!prefs.milestoneAlertsEnabled) return
+        val budgetMin = prefs.dailyBudgetMin
+        if (budgetMin <= 0) return
+
+        val todayStr = todayDateStr()
+        if (prefs.lastMilestoneDate != todayStr) {
+            prefs.lastMilestoneDate = todayStr
+            prefs.lastMilestoneLevel = 0
+        }
+        val summary = db.getTodayMobileSummary()
+        val combinedSec = if (prefs.lastSyncDate == todayStr) maxOf(prefs.lastCombinedBurnSec, summary.totalBurnSec) else summary.totalBurnSec
+        val budgetSec = budgetMin.toLong() * 60L
+
+        if (combinedSec >= budgetSec * 2L && prefs.lastMilestoneLevel < 2) {
+            prefs.lastMilestoneLevel = 2
+            NightlySummaryReceiver.postMilestoneNotification(
+                this,
+                "${prefs.burnLabel}: 2× Daily Target Crossed",
+                "${formatDurationShort(combinedSec)} today (daily soft target: ${budgetMin}m)."
+            )
+        } else if (combinedSec >= budgetSec && prefs.lastMilestoneLevel < 1) {
+            prefs.lastMilestoneLevel = 1
+            NightlySummaryReceiver.postMilestoneNotification(
+                this,
+                "${prefs.burnLabel}: Daily Target Reached (${budgetMin}m)",
+                "You've reached ${formatDurationShort(combinedSec)} today across PC & Mobile."
+            )
         }
     }
 
@@ -364,6 +426,7 @@ class TrackerForegroundService : Service() {
                 label = cur.label,
                 app = cur.app,
                 domain = cur.domain,
+                subDetail = cur.subDetail,
                 title = cur.title,
                 source = cur.source
             )
@@ -374,6 +437,7 @@ class TrackerForegroundService : Service() {
                 label = if (screenActive) "Home / Idle" else "Screen off",
                 app = "",
                 domain = "",
+                subDetail = "",
                 title = "",
                 source = "usage_stats"
             )
@@ -387,18 +451,20 @@ class TrackerForegroundService : Service() {
             if (unsynced.isNotEmpty()) {
                 db.markSynced(unsynced.map { Pair(it.id, it.endMs) })
             }
-            if (resp.burnLabel.isNotBlank()) {
-                prefs.burnLabel = resp.burnLabel
-            }
+            if (resp.burnLabel.isNotBlank()) prefs.burnLabel = resp.burnLabel
+            prefs.dailyBudgetMin = resp.dailyBudgetMin
             prefs.lastPcBurnSec = resp.pcBurnSec
             prefs.lastCombinedBurnSec = resp.totalBurnSec
             prefs.lastSyncDate = resp.todayDate.ifBlank { todayDateStr() }
             prefs.lastSyncMs = now
+            if (resp.rawJson.isNotBlank()) {
+                prefs.lastPcSyncJson = resp.rawJson
+            }
+            checkLocalMilestones()
         } else {
             consecutiveSyncFailures++
             lastPcOnline = false
             lastSyncError = resp.error
-            // If PC's router IP changed after a few failures, try silent LAN auto-rediscovery
             if (consecutiveSyncFailures == 3) {
                 tryRediscoverPc()
             }
@@ -422,8 +488,8 @@ class TrackerForegroundService : Service() {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun detectForegroundPackage(now: Long): String? {
-        // 1. Prefer AccessibilityService's instant package event if active & fresh
         if (TimeTruthAccessibilityService.isRunning &&
             TimeTruthAccessibilityService.currentPackage.isNotBlank() &&
             (now - TimeTruthAccessibilityService.currentPackageUpdatedMs) < 3 * 3600_000L
@@ -431,9 +497,8 @@ class TrackerForegroundService : Service() {
             return TimeTruthAccessibilityService.currentPackage
         }
 
-        // 2. Fallback / primary UsageStatsManager queryEvents
         val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return null
-        val start = if (lastUsageQueryMs == 0L) now - 2L * 3600_000L else maxOf(lastUsageQueryMs - 2000L, now - 60_000L)
+        val start = if (lastUsageQueryMs == 0L) now - 2L * 3600_000L else maxOf(lastUsageQueryMs - 2500L, now - 60_000L)
         lastUsageQueryMs = now
 
         val events = usm.queryEvents(start, now) ?: return lastUsagePackage.ifBlank { null }
@@ -484,9 +549,11 @@ class TrackerForegroundService : Service() {
             val ch = NotificationChannel(
                 CHANNEL_ID,
                 "TimeTruth Live Counter",
-                NotificationManager.IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Shows your live Time Burned counter silently while tracking."
+                description = "Always-visible silent live counter of today's Time Burned across PC & Mobile."
+                setSound(null, null)
+                enableVibration(false)
                 setShowBadge(false)
             }
             nm.createNotificationChannel(ch)
@@ -497,50 +564,86 @@ class TrackerForegroundService : Service() {
         val summary = db.getTodayMobileSummary()
         val burnLabel = prefs.burnLabel
         val todayStr = todayDateStr()
-        val hasFreshPcSync = prefs.lastSyncDate == todayStr && prefs.lastSyncMs > 0L
-
-        val displayTotal = if (hasFreshPcSync) {
-            maxOf(prefs.lastCombinedBurnSec, summary.totalBurnSec)
+        val cachedPc = if (prefs.lastSyncDate == todayStr && prefs.lastPcSyncJson.isNotBlank()) {
+            SyncClient.parseSyncJson(prefs.lastPcSyncJson).takeIf { it.ok }
         } else {
-            summary.totalBurnSec
+            null
         }
 
-        val title = "$burnLabel Today: ${formatDurationShort(displayTotal)}"
-
-        val topStr = summary.topBurnTargets.take(2)
-            .joinToString(" · ") { "${it.first.substringBefore(" (")} ${formatDurationShort(it.second)}" }
-
-        val mobilePart = if (topStr.isNotEmpty()) {
-            "Mobile ${formatDurationShort(summary.totalBurnSec)} ($topStr)"
+        val displayTotal = if (cachedPc != null) maxOf(cachedPc.totalBurnSec, summary.totalBurnSec) else summary.totalBurnSec
+        val budgetMin = prefs.dailyBudgetMin
+        val title = if (budgetMin > 0) {
+            "$burnLabel Today: ${formatDurationShort(displayTotal)} / ${budgetMin}m"
         } else {
-            "Mobile ${formatDurationShort(summary.totalBurnSec)}"
+            "$burnLabel Today: ${formatDurationShort(displayTotal)}"
         }
 
+        val mobilePart = "Mobile ${formatDurationShort(summary.totalBurnSec)}"
         val pcPart = when {
-            !prefs.isPaired() -> "Local mode"
-            hasFreshPcSync && lastPcOnline -> "PC ${formatDurationShort(prefs.lastPcBurnSec)}"
-            hasFreshPcSync -> "PC ${formatDurationShort(prefs.lastPcBurnSec)} · Offline"
-            else -> "Waiting for PC Wi-Fi"
+            !prefs.isPaired() -> "Local only"
+            cachedPc != null && lastPcOnline -> "PC ${formatDurationShort(cachedPc.pcBurnSec)}"
+            cachedPc != null -> "PC ${formatDurationShort(cachedPc.pcBurnSec)} (Offline)"
+            else -> "Waiting for Wi-Fi"
+        }
+        val shortsTotal = cachedPc?.shortsCount ?: summary.shortsCount
+        val collapsedLine = buildString {
+            append("$mobilePart · $pcPart")
+            if (shortsTotal > 0) append(" · $shortsTotal Shorts")
+        }
+
+        // Rich expandable BigText breakdown
+        val bigLines = mutableListOf<String>()
+        bigLines.add("📱 $mobilePart  |  💻 $pcPart")
+        val topItems = cachedPc?.topAllTargets?.take(3)?.map {
+            val tag = if (it.device == "pc") "PC" else "Mob"
+            "$tag ${it.label.substringBefore(" (")} ${formatDurationShort(it.durationSec)}"
+        } ?: summary.topBurnTargets.take(3).map {
+            "${it.first.substringBefore(" (")} ${formatDurationShort(it.second)}"
+        }
+        if (topItems.isNotEmpty()) {
+            bigLines.add("Top: ${topItems.joinToString(" · ")}")
+        }
+        val extraParts = mutableListOf<String>()
+        if (shortsTotal > 0) extraParts.add("$shortsTotal Shorts")
+        val pickups = cachedPc?.burnPickups ?: summary.burnPickups
+        if (pickups > 0) extraParts.add("$pickups pickups")
+        if (cachedPc != null && cachedPc.pcNowActive && cachedPc.pcNowLabel.isNotBlank()) {
+            extraParts.add("PC now: ${cachedPc.pcNowLabel}")
+        }
+        if (extraParts.isNotEmpty()) {
+            bigLines.add(extraParts.joinToString(" · "))
         }
 
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
-        val pi = PendingIntent.getActivity(
-            this,
-            0,
-            launchIntent,
+        val openPi = PendingIntent.getActivity(
+            this, 0, launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val syncIntent = Intent(this, TrackerForegroundService::class.java).apply {
+            action = ACTION_SYNC_NOW
+        }
+        val syncPi = PendingIntent.getService(
+            this, 10, syncIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_timetruth)
             .setContentTitle(title)
-            .setContentText("$mobilePart · $pcPart")
+            .setContentText(collapsedLine)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(bigLines.joinToString("\n")))
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
-            .setContentIntent(pi)
+            .setShowWhen(false)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .addAction(0, "Sync Now", syncPi)
+            .setContentIntent(openPi)
             .build()
     }
 
@@ -570,10 +673,7 @@ class TrackerForegroundService : Service() {
 
     private fun unregisterScreenReceiver() {
         if (!screenReceiverRegistered) return
-        try {
-            unregisterReceiver(screenReceiver)
-        } catch (_: Exception) {
-        }
+        try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
         screenReceiverRegistered = false
     }
 
@@ -586,8 +686,7 @@ class TrackerForegroundService : Service() {
                 .build()
             cm.registerNetworkCallback(req, wifiCallback)
             networkCallbackRegistered = true
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) {}
     }
 
     private fun unregisterWifiCallback() {
@@ -595,8 +694,7 @@ class TrackerForegroundService : Service() {
         try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
             cm.unregisterNetworkCallback(wifiCallback)
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) {}
         networkCallbackRegistered = false
     }
 

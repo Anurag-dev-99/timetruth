@@ -10,7 +10,7 @@ import org.junit.Test
 class ActivityClassifierTest {
 
     @Test
-    fun braveSeparatesShortsYouTubeRedditAndUsefulSites() {
+    fun braveSeparatesShortsIdsSubredditsYouTubeAndUsefulSites() {
         val shorts = ActivityClassifier.classify(
             packageName = "com.brave.browser",
             browserUrl = "m.youtube.com/shorts/dQw4w9WgXcQ",
@@ -19,6 +19,7 @@ class ActivityClassifierTest {
         assertNotNull(shorts)
         assertEquals("youtube_shorts", shorts!!.target)
         assertEquals("YouTube Shorts (Brave)", shorts.label)
+        assertEquals("dQw4w9WgXcQ", shorts.shortId)
         assertTrue(shorts.isBurnDefault)
 
         val yt = ActivityClassifier.classify(
@@ -30,14 +31,22 @@ class ActivityClassifierTest {
         assertEquals("YouTube (Brave)", yt.label)
         assertTrue(yt.isBurnDefault)
 
-        val reddit = ActivityClassifier.classify(
+        val redditSub = ActivityClassifier.classify(
             packageName = "com.brave.browser",
-            browserUrl = "www.reddit.com/r/developersIndia/",
+            browserUrl = "www.reddit.com/r/developersIndia/comments/xyz/",
             fromAccessibility = true
         )
-        assertEquals("reddit", reddit!!.target)
-        assertEquals("Reddit (Brave)", reddit.label)
-        assertTrue(reddit.isBurnDefault)
+        assertEquals("reddit", redditSub!!.target)
+        assertEquals("Reddit (Brave)", redditSub.label)
+        assertEquals("r/developersIndia", redditSub.subDetail)
+        assertTrue(redditSub.isBurnDefault)
+
+        val redditHome = ActivityClassifier.classify(
+            packageName = "com.brave.browser",
+            browserUrl = "https://www.reddit.com/",
+            fromAccessibility = true
+        )
+        assertEquals("Home Feed", redditHome!!.subDetail)
 
         val useful = ActivityClassifier.classify(
             packageName = "com.brave.browser",

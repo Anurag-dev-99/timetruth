@@ -10,20 +10,27 @@ import (
 )
 
 // TrackerCoordinator runs the 1-second PC activity loop, merges Edge extension signals,
-// tracks live Mobile heartbeats, and notifies SSE listeners on changes.
+// tracks live Mobile heartbeats, triggers milestone alerts, and notifies SSE & tray listeners.
 type TrackerCoordinator struct {
 	store *Store
 	cfg   *ConfigManager
 
-	mu                 sync.RWMutex
-	hostname           string
-	lastBrowserEvt     BrowserEvent
-	lastBrowserRecvMS  int64
-	activePCSession    *Session
-	pcState            LiveDeviceState
-	mobileState        LiveDeviceState
-	subscribers        map[chan struct{}]struct{}
-	sampleFunc         func() (ForegroundSample, error)
+	mu                sync.RWMutex
+	hostname          string
+	paused            bool
+	lastBrowserEvt    BrowserEvent
+	lastBrowserRecvMS int64
+	activePCSession   *Session
+	pcState           LiveDeviceState
+	mobileState       LiveDeviceState
+	subscribers       map[chan struct{}]struct{}
+	sampleFunc        func() (ForegroundSample, error)
+
+	// Daily milestone tracking (to avoid repeating alerts)
+	milestoneDate  string
+	milestoneLevel int // 0=none, 1=100% budget, 2=200% budget
+	onMilestone    func(title, body string)
+	onUIUpdate     func()
 }
 
 func NewTrackerCoordinator(store *Store, cfg *ConfigManager) *TrackerCoordinator {
@@ -48,6 +55,42 @@ func NewTrackerCoordinator(store *Store, cfg *ConfigManager) *TrackerCoordinator
 	}
 }
 
+func (tc *TrackerCoordinator) SetHooks(onUIUpdate func(), onMilestone func(title, body string)) {
+	tc.mu.Lock()
+	tc.onUIUpdate = onUIUpdate
+	tc.onMilestone = onMilestone
+	tc.mu.Unlock()
+}
+
+func (tc *TrackerCoordinator) SetPaused(paused bool) {
+	nowMS := time.Now().UnixMilli()
+	if paused {
+		tc.finalizeActivePC(nowMS)
+	}
+	tc.mu.Lock()
+	tc.paused = paused
+	if paused {
+		tc.pcState = LiveDeviceState{
+			Online:     true,
+			Active:     false,
+			Idle:       true,
+			Paused:     true,
+			DeviceName: tc.hostname,
+			Label:      "Tracking Paused",
+			Category:   CategoryNeutral,
+			LastSeenMS: nowMS,
+		}
+	}
+	tc.mu.Unlock()
+	tc.Notify()
+}
+
+func (tc *TrackerCoordinator) IsPaused() bool {
+	tc.mu.RLock()
+	defer tc.mu.RUnlock()
+	return tc.paused
+}
+
 func (tc *TrackerCoordinator) Subscribe() chan struct{} {
 	ch := make(chan struct{}, 1)
 	tc.mu.Lock()
@@ -70,7 +113,11 @@ func (tc *TrackerCoordinator) Notify() {
 		default:
 		}
 	}
+	uiHook := tc.onUIUpdate
 	tc.mu.RUnlock()
+	if uiHook != nil {
+		uiHook()
+	}
 }
 
 // RecordBrowserEvent stores the latest active-tab telemetry from the Edge/Chromium extension.
@@ -128,6 +175,7 @@ func (tc *TrackerCoordinator) RecordMobileHeartbeat(hb MobileHeartbeat) {
 		Label:       label,
 		App:         strings.TrimSpace(hb.App),
 		Domain:      strings.ToLower(strings.TrimSpace(hb.Domain)),
+		SubDetail:   truncateTitle(hb.SubDetail, 64),
 		Title:       truncateTitle(hb.Title, 120),
 		Category:    EffectiveCategory(target, cfg.CategoryRules),
 		Source:      strings.TrimSpace(hb.Source),
@@ -135,6 +183,7 @@ func (tc *TrackerCoordinator) RecordMobileHeartbeat(hb MobileHeartbeat) {
 		SessionSecs: sessionSecs,
 	}
 	tc.mu.Unlock()
+	tc.CheckMilestones()
 	tc.Notify()
 }
 
@@ -160,6 +209,9 @@ func (tc *TrackerCoordinator) StartPCLoop(ctx context.Context) {
 }
 
 func (tc *TrackerCoordinator) stepPCSample(now time.Time) {
+	if tc.IsPaused() {
+		return
+	}
 	sample, err := tc.sampleFunc()
 	if err != nil {
 		return
@@ -167,7 +219,6 @@ func (tc *TrackerCoordinator) stepPCSample(now time.Time) {
 	nowMS := now.UnixMilli()
 	cfg := tc.cfg.Get()
 
-	// If no foreground window (e.g. lock screen or Linux test stub), mark idle.
 	if strings.TrimSpace(sample.ProcessPath) == "" && strings.TrimSpace(sample.WindowTitle) == "" {
 		tc.finalizeActivePC(nowMS)
 		tc.mu.Lock()
@@ -192,10 +243,11 @@ func (tc *TrackerCoordinator) stepPCSample(now time.Time) {
 	tc.mu.RUnlock()
 
 	extFresh := extRecvMS > 0 && (nowMS-extRecvMS) <= 12000 && extEvt.URL != ""
-	browserMatches := extFresh && (extEvt.Browser == strings.ToLower(browserName) || extEvt.Browser == "edge" && browserName == "Edge" || extEvt.Browser == "chrome" && browserName == "Chrome" || extEvt.Browser == "brave" && browserName == "Brave")
+	browserMatches := extFresh && (extEvt.Browser == strings.ToLower(browserName) ||
+		(extEvt.Browser == "edge" && browserName == "Edge") ||
+		(extEvt.Browser == "chrome" && browserName == "Chrome") ||
+		(extEvt.Browser == "brave" && browserName == "Brave"))
 
-	// Smart idle detection: if watching an audible YouTube/video tab in focused browser,
-	// allow up to 15 minutes without mouse/keyboard input before pausing.
 	idleLimitMS := uint64(cfg.IdleTimeoutSec) * 1000
 	if isBrowser && browserMatches && extEvt.Audible {
 		idleLimitMS = 15 * 60 * 1000
@@ -240,9 +292,17 @@ func (tc *TrackerCoordinator) stepPCSample(now time.Time) {
 
 	tc.mu.Lock()
 	cur := tc.activePCSession
+	// For Reddit, split session if subreddit changes so per-subreddit time is exact.
+	// For YouTube Shorts, keep one continuous session and collect unique ShortIDs!
+	sameSub := true
+	if cur != nil && act.Target == "reddit" && cur.SubDetail != act.SubDetail {
+		sameSub = false
+	}
+
 	sameSession := cur != nil &&
 		cur.Target == act.Target &&
 		cur.Label == act.Label &&
+		sameSub &&
 		(nowMS-cur.EndMS) <= 5000 &&
 		sameLocalDate(cur.StartMS, nowMS)
 
@@ -252,32 +312,46 @@ func (tc *TrackerCoordinator) stepPCSample(now time.Time) {
 		if act.Title != "" {
 			cur.Title = act.Title
 		}
+		if act.ShortID != "" {
+			cur.SubDetail = act.ShortID
+			cur.ShortIDs = mergeUniqueStrings(cur.ShortIDs, []string{act.ShortID}, 500)
+			cur.ShortsCount = len(cur.ShortIDs)
+		}
 		if source == "extension" {
 			cur.Source = "extension"
 		}
 		sessCopy := *cur
 		tc.pcState = LiveDeviceState{
-			Online:      true,
-			Active:      true,
-			Idle:        false,
-			DeviceName:  tc.hostname,
-			Target:      act.Target,
-			Label:       act.Label,
-			App:         act.App,
-			Domain:      act.Domain,
-			Title:       act.Title,
-			Category:    cat,
-			Source:      cur.Source,
-			LastSeenMS:  nowMS,
-			SessionSecs: cur.DurationSec,
+			Online:        true,
+			Active:        true,
+			Idle:          false,
+			DeviceName:    tc.hostname,
+			Target:        act.Target,
+			Label:         act.Label,
+			App:           act.App,
+			Domain:        act.Domain,
+			SubDetail:     cur.SubDetail,
+			Title:         act.Title,
+			Category:      cat,
+			Source:        cur.Source,
+			LastSeenMS:    nowMS,
+			SessionSecs:   cur.DurationSec,
+			SessionShorts: cur.ShortsCount,
 		}
 		tc.mu.Unlock()
 		tc.store.UpsertSession(sessCopy)
+		tc.CheckMilestones()
 		tc.Notify()
 		return
 	}
 
 	// Start a brand-new PC session.
+	var shortIDs []string
+	shortsCount := 0
+	if act.ShortID != "" {
+		shortIDs = []string{act.ShortID}
+		shortsCount = 1
+	}
 	newSess := &Session{
 		ID:          fmt.Sprintf("pc-%d", nowMS),
 		Device:      "pc",
@@ -285,32 +359,79 @@ func (tc *TrackerCoordinator) stepPCSample(now time.Time) {
 		Label:       act.Label,
 		App:         act.App,
 		Domain:      act.Domain,
+		SubDetail:   act.SubDetail,
 		Title:       act.Title,
 		StartMS:     nowMS - 1000,
 		EndMS:       nowMS,
 		DurationSec: 1,
 		Source:      source,
+		ShortIDs:    shortIDs,
+		ShortsCount: shortsCount,
 	}
 	tc.activePCSession = newSess
 	sessCopy := *newSess
 	tc.pcState = LiveDeviceState{
-		Online:      true,
-		Active:      true,
-		Idle:        false,
-		DeviceName:  tc.hostname,
-		Target:      act.Target,
-		Label:       act.Label,
-		App:         act.App,
-		Domain:      act.Domain,
-		Title:       act.Title,
-		Category:    cat,
-		Source:      source,
-		LastSeenMS:  nowMS,
-		SessionSecs: 1,
+		Online:        true,
+		Active:        true,
+		Idle:          false,
+		DeviceName:    tc.hostname,
+		Target:        act.Target,
+		Label:         act.Label,
+		App:           act.App,
+		Domain:        act.Domain,
+		SubDetail:     act.SubDetail,
+		Title:         act.Title,
+		Category:      cat,
+		Source:        source,
+		LastSeenMS:    nowMS,
+		SessionSecs:   1,
+		SessionShorts: shortsCount,
 	}
 	tc.mu.Unlock()
 	tc.store.UpsertSession(sessCopy)
+	tc.CheckMilestones()
 	tc.Notify()
+}
+
+func (tc *TrackerCoordinator) CheckMilestones() {
+	cfg := tc.cfg.Get()
+	if !cfg.MilestoneAlerts || cfg.DailyBudgetMin <= 0 {
+		return
+	}
+	now := time.Now()
+	todayKey := now.Format("2006-01-02")
+	stats := tc.store.ComputeStats("today", cfg, now)
+	budgetSec := int64(cfg.DailyBudgetMin) * 60
+
+	tc.mu.Lock()
+	if tc.milestoneDate != todayKey {
+		tc.milestoneDate = todayKey
+		tc.milestoneLevel = 0
+	}
+	hook := tc.onMilestone
+	var title, body string
+	if stats.TotalBurnSec >= budgetSec*2 && tc.milestoneLevel < 2 {
+		tc.milestoneLevel = 2
+		title = fmt.Sprintf("%s: 2× Daily Budget Crossed", cfg.BurnLabel)
+		body = fmt.Sprintf("%s burned today (PC %s · Mobile %s). Daily target was %dm.",
+			formatDurationShort(stats.TotalBurnSec),
+			formatDurationShort(stats.PCBurnSec),
+			formatDurationShort(stats.MobileBurnSec),
+			cfg.DailyBudgetMin)
+	} else if stats.TotalBurnSec >= budgetSec && tc.milestoneLevel < 1 {
+		tc.milestoneLevel = 1
+		title = fmt.Sprintf("%s: Daily Budget Reached (%dm)", cfg.BurnLabel, cfg.DailyBudgetMin)
+		body = fmt.Sprintf("Today: %s (PC %s · Mobile %s · %d Shorts).",
+			formatDurationShort(stats.TotalBurnSec),
+			formatDurationShort(stats.PCBurnSec),
+			formatDurationShort(stats.MobileBurnSec),
+			stats.ShortsCount)
+	}
+	tc.mu.Unlock()
+
+	if title != "" && hook != nil {
+		go hook(title, body)
+	}
 }
 
 func (tc *TrackerCoordinator) finalizeActivePC(nowMS int64) {
@@ -338,14 +459,14 @@ func (tc *TrackerCoordinator) GetLiveStatus() LiveStatusPayload {
 	pc := tc.pcState
 	mob := tc.mobileState
 	extLast := tc.lastBrowserRecvMS
+	paused := tc.paused
 	tc.mu.RUnlock()
 
-	// Consider mobile offline if no heartbeat in 35 seconds.
+	pc.Paused = paused
 	if mob.LastSeenMS == 0 || (nowMS-mob.LastSeenMS) > 35000 {
 		mob.Online = false
 		mob.Active = false
 	}
-	// Re-evaluate live categories in case user just toggled a rule.
 	if pc.Target != "" {
 		pc.Category = EffectiveCategory(pc.Target, cfg.CategoryRules)
 	}
@@ -356,6 +477,8 @@ func (tc *TrackerCoordinator) GetLiveStatus() LiveStatusPayload {
 	return LiveStatusPayload{
 		ServerTS:           nowMS,
 		BurnLabel:          cfg.BurnLabel,
+		DailyBudgetMin:     cfg.DailyBudgetMin,
+		Paused:             paused,
 		ExtensionConnected: extLast > 0 && (nowMS-extLast) <= 60000,
 		ExtensionLastMS:    extLast,
 		PC:                 pc,
@@ -365,6 +488,10 @@ func (tc *TrackerCoordinator) GetLiveStatus() LiveStatusPayload {
 		TodayMobileBurnSec: todayStats.MobileBurnSec,
 		TodayOverlapSec:    todayStats.OverlapBurnSec,
 		TodayProductiveSec: todayStats.ProductiveSec,
+		TodayShortsCount:   todayStats.ShortsCount,
+		TodayPickups:       todayStats.BurnPickups,
+		YesterdayBurnSec:   todayStats.PrevTotalBurnSec,
+		DeltaBurnSec:       todayStats.DeltaBurnSec,
 	}
 }
 

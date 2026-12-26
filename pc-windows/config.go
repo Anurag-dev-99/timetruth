@@ -15,6 +15,7 @@ const (
 	DefaultHTTPPort       = 9867
 	DefaultDiscoveryPort  = 9868
 	DefaultIdleTimeoutSec = 120
+	DefaultDailyBudgetMin = 30
 	DefaultBurnLabel      = "Time Burned"
 )
 
@@ -27,12 +28,16 @@ var DefaultBurnPresets = []string{
 
 // Config holds persisted user preferences and pairing security parameters.
 type Config struct {
-	Pin            string              `json:"pin"`
-	Port           int                 `json:"port"`
-	DiscoveryPort  int                 `json:"discovery_port"`
-	BurnLabel      string              `json:"burn_label"`
-	IdleTimeoutSec int                 `json:"idle_timeout_sec"`
-	CategoryRules  map[string]Category `json:"category_rules"`
+	Pin             string              `json:"pin"`
+	Port            int                 `json:"port"`
+	DiscoveryPort   int                 `json:"discovery_port"`
+	BurnLabel       string              `json:"burn_label"`
+	IdleTimeoutSec  int                 `json:"idle_timeout_sec"`
+	DailyBudgetMin  int                 `json:"daily_budget_min"` // 0 = off
+	FloatingPill    bool                `json:"floating_pill"`
+	MilestoneAlerts bool                `json:"milestone_alerts"`
+	ConfigVersion   int                 `json:"config_version"`
+	CategoryRules   map[string]Category `json:"category_rules"`
 }
 
 // ConfigManager handles thread-safe loading & saving of config.json.
@@ -61,11 +66,15 @@ func NewConfigManager(dataDir string, portOverride int, pinOverride string) (*Co
 	cm := &ConfigManager{
 		path: cfgPath,
 		cfg: Config{
-			Port:           DefaultHTTPPort,
-			DiscoveryPort:  DefaultDiscoveryPort,
-			BurnLabel:      DefaultBurnLabel,
-			IdleTimeoutSec: DefaultIdleTimeoutSec,
-			CategoryRules:  map[string]Category{},
+			Port:            DefaultHTTPPort,
+			DiscoveryPort:   DefaultDiscoveryPort,
+			BurnLabel:       DefaultBurnLabel,
+			IdleTimeoutSec:  DefaultIdleTimeoutSec,
+			DailyBudgetMin:  DefaultDailyBudgetMin,
+			FloatingPill:    true,
+			MilestoneAlerts: true,
+			ConfigVersion:   2,
+			CategoryRules:   map[string]Category{},
 		},
 	}
 
@@ -74,6 +83,14 @@ func NewConfigManager(dataDir string, portOverride int, pinOverride string) (*Co
 	}
 
 	changed := false
+	// Migrate v1 configs cleanly so v2 defaults (budget=30m, floating pill, milestone alerts) turn on automatically once.
+	if cm.cfg.ConfigVersion < 2 {
+		cm.cfg.DailyBudgetMin = DefaultDailyBudgetMin
+		cm.cfg.FloatingPill = true
+		cm.cfg.MilestoneAlerts = true
+		cm.cfg.ConfigVersion = 2
+		changed = true
+	}
 	if cm.cfg.Port <= 0 {
 		cm.cfg.Port = DefaultHTTPPort
 		changed = true
@@ -88,6 +105,10 @@ func NewConfigManager(dataDir string, portOverride int, pinOverride string) (*Co
 	}
 	if cm.cfg.IdleTimeoutSec < 30 {
 		cm.cfg.IdleTimeoutSec = DefaultIdleTimeoutSec
+		changed = true
+	}
+	if cm.cfg.DailyBudgetMin < 0 {
+		cm.cfg.DailyBudgetMin = 0
 		changed = true
 	}
 	if cm.cfg.CategoryRules == nil {
@@ -134,6 +155,33 @@ func (cm *ConfigManager) UpdateBurnLabel(label string) error {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 	cm.cfg.BurnLabel = label
+	return cm.saveLocked()
+}
+
+func (cm *ConfigManager) UpdateDailyBudgetMin(minutes int) error {
+	if minutes < 0 {
+		minutes = 0
+	}
+	if minutes > 720 {
+		minutes = 720
+	}
+	cm.mu.Lock()
+	defer cm.mu.Unlock()
+	cm.cfg.DailyBudgetMin = minutes
+	return cm.saveLocked()
+}
+
+func (cm *ConfigManager) SetFloatingPill(enabled bool) error {
+	cm.mu.Lock()
+	defer cm.mu.Unlock()
+	cm.cfg.FloatingPill = enabled
+	return cm.saveLocked()
+}
+
+func (cm *ConfigManager) SetMilestoneAlerts(enabled bool) error {
+	cm.mu.Lock()
+	defer cm.mu.Unlock()
+	cm.cfg.MilestoneAlerts = enabled
 	return cm.saveLocked()
 }
 

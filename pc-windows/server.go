@@ -48,7 +48,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) routes() {
-	// Public health check (no private data)
 	s.mux.HandleFunc("/api/health", s.handleHealth)
 
 	// Loopback-only dashboard & local APIs
@@ -57,6 +56,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("/api/stream", s.requireLoopback(s.handleStream))
 	s.mux.HandleFunc("/api/stats", s.requireLoopback(s.handleStats))
 	s.mux.HandleFunc("/api/settings", s.requireLoopback(s.handleSettings))
+	s.mux.HandleFunc("/api/pause", s.requireLoopback(s.handlePause))
 	s.mux.HandleFunc("/api/export", s.requireLoopback(s.handleExport))
 	s.mux.HandleFunc("/api/browser/event", s.requireLoopbackWithExtCORS(s.handleBrowserEvent))
 
@@ -128,7 +128,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"app":     "timetruth",
 		"ok":      true,
-		"version": 1,
+		"version": 2,
 	})
 }
 
@@ -208,32 +208,61 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, stats)
 }
 
+func (s *Server) handlePause(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "method not allowed"})
+		return
+	}
+	var req struct {
+		Paused bool `json:"paused"`
+	}
+	if err := decodeJSONLimited(r.Body, 4096, &req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid JSON"})
+		return
+	}
+	s.coordinator.SetPaused(req.Paused)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "paused": s.coordinator.IsPaused()})
+}
+
 type settingsUpdateRequest struct {
-	BurnLabel      *string `json:"burn_label,omitempty"`
-	IdleTimeoutSec *int    `json:"idle_timeout_sec,omitempty"`
-	Rule           *struct {
+	BurnLabel        *string `json:"burn_label,omitempty"`
+	IdleTimeoutSec   *int    `json:"idle_timeout_sec,omitempty"`
+	DailyBudgetMin   *int    `json:"daily_budget_min,omitempty"`
+	FloatingPill     *bool   `json:"floating_pill,omitempty"`
+	MilestoneAlerts  *bool   `json:"milestone_alerts,omitempty"`
+	AutoStartEnabled *bool   `json:"autostart_enabled,omitempty"`
+	Rule             *struct {
 		Target   string   `json:"target"`
 		Category Category `json:"category"`
 	} `json:"rule,omitempty"`
 	ResetRule *string `json:"reset_rule,omitempty"`
 }
 
+func (s *Server) buildSettingsPayload() SettingsPayload {
+	cfg := s.cfg.Get()
+	return SettingsPayload{
+		BurnLabel:        cfg.BurnLabel,
+		BurnPresets:      DefaultBurnPresets,
+		CategoryRules:    cfg.CategoryRules,
+		IdleTimeoutSec:   cfg.IdleTimeoutSec,
+		DailyBudgetMin:   cfg.DailyBudgetMin,
+		FloatingPill:     cfg.FloatingPill,
+		MilestoneAlerts:  cfg.MilestoneAlerts,
+		AutoStartEnabled: IsAutoStartEnabled(),
+		Paused:           s.coordinator.IsPaused(),
+		Port:             cfg.Port,
+		DiscoveryPort:    cfg.DiscoveryPort,
+		Pin:              cfg.Pin,
+		LanIPs:           ListLANIPs(),
+		Hostname:         s.hostname,
+		DataDir:          s.dataDir,
+	}
+}
+
 func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		cfg := s.cfg.Get()
-		writeJSON(w, http.StatusOK, SettingsPayload{
-			BurnLabel:      cfg.BurnLabel,
-			BurnPresets:    DefaultBurnPresets,
-			CategoryRules:  cfg.CategoryRules,
-			IdleTimeoutSec: cfg.IdleTimeoutSec,
-			Port:           cfg.Port,
-			DiscoveryPort:  cfg.DiscoveryPort,
-			Pin:            cfg.Pin,
-			LanIPs:         ListLANIPs(),
-			Hostname:       s.hostname,
-			DataDir:        s.dataDir,
-		})
+		writeJSON(w, http.StatusOK, s.buildSettingsPayload())
 	case http.MethodPost:
 		var req settingsUpdateRequest
 		if err := decodeJSONLimited(r.Body, 1<<20, &req); err != nil {
@@ -252,6 +281,27 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		if req.DailyBudgetMin != nil {
+			if err := s.cfg.UpdateDailyBudgetMin(*req.DailyBudgetMin); err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+				return
+			}
+		}
+		if req.FloatingPill != nil {
+			if err := s.cfg.SetFloatingPill(*req.FloatingPill); err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+				return
+			}
+		}
+		if req.MilestoneAlerts != nil {
+			if err := s.cfg.SetMilestoneAlerts(*req.MilestoneAlerts); err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+				return
+			}
+		}
+		if req.AutoStartEnabled != nil {
+			_ = SetAutoStart(*req.AutoStartEnabled)
+		}
 		if req.Rule != nil {
 			if err := s.cfg.SetCategoryRule(req.Rule.Target, req.Rule.Category); err != nil {
 				writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
@@ -265,19 +315,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		s.coordinator.Notify()
-		cfg := s.cfg.Get()
-		writeJSON(w, http.StatusOK, SettingsPayload{
-			BurnLabel:      cfg.BurnLabel,
-			BurnPresets:    DefaultBurnPresets,
-			CategoryRules:  cfg.CategoryRules,
-			IdleTimeoutSec: cfg.IdleTimeoutSec,
-			Port:           cfg.Port,
-			DiscoveryPort:  cfg.DiscoveryPort,
-			Pin:            cfg.Pin,
-			LanIPs:         ListLANIPs(),
-			Hostname:       s.hostname,
-			DataDir:        s.dataDir,
-		})
+		writeJSON(w, http.StatusOK, s.buildSettingsPayload())
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "method not allowed"})
 	}
@@ -339,21 +377,23 @@ func (s *Server) handleBrowserEvent(w http.ResponseWriter, r *http.Request) {
 	classified := ClassifyURL(evt.URL, evt.Title, browserName)
 	cfg := s.cfg.Get()
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":       true,
-		"target":   classified.Target,
-		"label":    classified.Label,
-		"category": EffectiveCategory(classified.Target, cfg.CategoryRules),
+		"ok":         true,
+		"target":     classified.Target,
+		"label":      classified.Label,
+		"sub_detail": classified.SubDetail,
+		"category":   EffectiveCategory(classified.Target, cfg.CategoryRules),
 	})
 }
 
 func (s *Server) handlePairVerify(w http.ResponseWriter, r *http.Request) {
 	cfg := s.cfg.Get()
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":         true,
-		"app":        "timetruth",
-		"version":    1,
-		"hostname":   s.hostname,
-		"burn_label": cfg.BurnLabel,
+		"ok":               true,
+		"app":              "timetruth",
+		"version":          2,
+		"hostname":         s.hostname,
+		"burn_label":       cfg.BurnLabel,
+		"daily_budget_min": cfg.DailyBudgetMin,
 	})
 }
 
@@ -379,6 +419,7 @@ func (s *Server) handleMobileSync(w http.ResponseWriter, r *http.Request) {
 	}
 	if accepted > 0 {
 		_ = s.store.Flush()
+		s.coordinator.CheckMilestones()
 		s.coordinator.Notify()
 	}
 	writeJSON(w, http.StatusOK, s.buildMobileTodayResponse(accepted))
@@ -417,28 +458,55 @@ func (s *Server) buildMobileTodayResponse(accepted int) MobileTodayResponse {
 		if row.Category != CategoryBurn {
 			continue
 		}
-		if len(topAll) < 6 {
+		if len(topAll) < 10 {
 			topAll = append(topAll, row)
 		}
-		if row.Device == "mobile" && len(topMobile) < 5 {
+		if row.Device == "mobile" && len(topMobile) < 6 {
 			topMobile = append(topMobile, row)
 		}
 	}
 
+	var recentBurn []Session
+	for _, sess := range stats.RecentSessions {
+		if EffectiveCategory(sess.Target, cfg.CategoryRules) != CategoryBurn {
+			continue
+		}
+		recentBurn = append(recentBurn, sess)
+		if len(recentBurn) >= 20 {
+			break
+		}
+	}
+
+	subs := stats.Subreddits
+	if len(subs) > 8 {
+		subs = subs[:8]
+	}
+
 	return MobileTodayResponse{
-		OK:               true,
-		Accepted:         accepted,
-		BurnLabel:        cfg.BurnLabel,
-		TodayDate:        stats.StartDate,
-		TotalBurnSec:     stats.TotalBurnSec,
-		PCBurnSec:        stats.PCBurnSec,
-		MobileBurnSec:    stats.MobileBurnSec,
-		OverlapBurnSec:   stats.OverlapBurnSec,
-		ProductiveSec:    stats.ProductiveSec,
-		TopMobileTargets: topMobile,
-		TopAllTargets:    topAll,
-		PCNow:            live.PC,
-		ServerTS:         now.UnixMilli(),
+		OK:                 true,
+		Accepted:           accepted,
+		BurnLabel:          cfg.BurnLabel,
+		DailyBudgetMin:     cfg.DailyBudgetMin,
+		TodayDate:          stats.StartDate,
+		TotalBurnSec:       stats.TotalBurnSec,
+		PCBurnSec:          stats.PCBurnSec,
+		MobileBurnSec:      stats.MobileBurnSec,
+		OverlapBurnSec:     stats.OverlapBurnSec,
+		ProductiveSec:      stats.ProductiveSec,
+		PrevTotalBurnSec:   stats.PrevTotalBurnSec,
+		DeltaBurnSec:       stats.DeltaBurnSec,
+		ShortsCount:        stats.ShortsCount,
+		BurnPickups:        stats.BurnPickups,
+		LongestBingeSec:    stats.LongestBingeSec,
+		LongestBingeLabel:  stats.LongestBingeLabel,
+		PeakBurnHour:       stats.PeakBurnHour,
+		PeakBurnHourSec:    stats.PeakBurnHourSec,
+		TopMobileTargets:   topMobile,
+		TopAllTargets:      topAll,
+		Subreddits:         subs,
+		RecentBurnSessions: recentBurn,
+		PCNow:              live.PC,
+		ServerTS:           now.UnixMilli(),
 	}
 }
 

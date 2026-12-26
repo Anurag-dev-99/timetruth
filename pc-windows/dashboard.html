@@ -17,7 +17,6 @@
     --text-muted: #5f6f87;
     --burn: #ff4d5a;
     --burn-soft: rgba(255, 77, 90, 0.14);
-    --burn-glow: rgba(255, 77, 90, 0.35);
     --mobile: #f59e0b;
     --mobile-soft: rgba(245, 158, 11, 0.15);
     --prod: #22c55e;
@@ -25,6 +24,7 @@
     --neutral: #64748b;
     --neutral-soft: rgba(100, 116, 139, 0.16);
     --accent: #60a5fa;
+    --purple: #c084fc;
     --radius: 14px;
     --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
     --mono: ui-monospace, SFMono-Regular, "Cascadia Code", Consolas, monospace;
@@ -40,724 +40,276 @@
     font-family: var(--font);
     line-height: 1.45;
     min-height: 100vh;
-    padding-bottom: 48px;
+    padding-bottom: 52px;
   }
 
-  .wrap {
-    max-width: 1240px;
-    margin: 0 auto;
-    padding: 20px 20px 0;
-  }
+  .wrap { max-width: 1260px; margin: 0 auto; padding: 20px 20px 0; }
 
-  /* Header */
   header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    margin-bottom: 20px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 14px; margin-bottom: 18px;
   }
 
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-  }
-
+  .brand { display: flex; align-items: center; gap: 11px; }
   .brand-mark {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
+    width: 36px; height: 36px; border-radius: 10px;
     background: linear-gradient(135deg, #ff4d5a, #f59e0b);
-    display: grid;
-    place-items: center;
-    font-weight: 800;
-    font-size: 16px;
-    color: #0b0e14;
+    display: grid; place-items: center; font-weight: 800; font-size: 15px; color: #0b0e14;
     box-shadow: 0 6px 20px rgba(255, 77, 90, 0.25);
   }
+  .brand h1 { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+  .brand-sub { font-size: 12px; color: var(--text-dim); display: flex; align-items: center; gap: 6px; }
 
-  .brand h1 {
-    font-size: 19px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-
-  .brand-sub {
-    font-size: 12px;
-    color: var(--text-dim);
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    display: inline-block;
-    background: var(--neutral);
-  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--neutral); }
   .dot.live { background: var(--prod); box-shadow: 0 0 8px var(--prod); }
   .dot.burn { background: var(--burn); box-shadow: 0 0 10px var(--burn); animation: pulse 1.5s infinite; }
   .dot.warn { background: var(--mobile); }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.85); } }
 
-  @keyframes pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.45; transform: scale(0.85); }
-  }
-
-  .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-  }
-
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .seg {
-    display: inline-flex;
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 3px;
-    gap: 2px;
+    display: inline-flex; background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 3px; gap: 2px;
   }
-
   .seg button {
-    background: transparent;
-    border: none;
-    color: var(--text-dim);
-    padding: 6px 12px;
-    border-radius: 7px;
-    font-size: 12.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.15s;
+    background: transparent; border: none; color: var(--text-dim); padding: 6px 12px;
+    border-radius: 7px; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all 0.15s;
   }
-
   .seg button:hover { color: var(--text); }
-  .seg button.active {
-    background: var(--bg-hover);
-    color: var(--text);
-    box-shadow: inset 0 0 0 1px var(--border-bright);
-  }
+  .seg button.active { background: var(--bg-hover); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-bright); }
 
   input[type="date"] {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 6px 10px;
-    border-radius: 9px;
-    font-size: 12.5px;
-    font-family: var(--font);
-    color-scheme: dark;
+    background: var(--bg-card); border: 1px solid var(--border); color: var(--text);
+    padding: 6px 10px; border-radius: 9px; font-size: 12.5px; font-family: var(--font); color-scheme: dark;
   }
 
   .btn {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 7px 13px;
-    border-radius: 9px;
-    font-size: 12.5px;
-    font-weight: 600;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    transition: all 0.15s;
+    background: var(--bg-card); border: 1px solid var(--border); color: var(--text);
+    padding: 7px 12px; border-radius: 9px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s;
   }
   .btn:hover { background: var(--bg-hover); border-color: var(--border-bright); }
   .btn.primary { background: var(--burn); border-color: var(--burn); color: #fff; }
-  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.paused { background: var(--mobile-soft); border-color: var(--mobile); color: #fbbf24; }
 
-  /* Cards */
-  .card {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 18px 20px;
-  }
+  .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; }
 
-  /* Hero Section */
-  .hero-grid {
-    display: grid;
-    grid-template-columns: 1.45fr 1fr;
-    gap: 16px;
-    margin-bottom: 16px;
-  }
-
+  .hero-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; margin-bottom: 16px; }
   .hero-card {
-    position: relative;
-    overflow: hidden;
-    background: linear-gradient(155deg, rgba(255, 77, 90, 0.10), rgba(19, 26, 38, 0.96) 52%);
+    background: linear-gradient(155deg, rgba(255, 77, 90, 0.10), rgba(19, 26, 38, 0.96) 54%);
     border-color: rgba(255, 77, 90, 0.28);
   }
-
   .hero-eyebrow {
-    font-size: 11.5px;
-    font-weight: 700;
-    letter-spacing: 0.11em;
-    text-transform: uppercase;
-    color: var(--burn);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: 0.11em; text-transform: uppercase;
+    color: var(--burn); display: flex; align-items: center; justify-content: space-between; gap: 10px;
   }
-
+  .hero-top-row {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 14px; margin: 6px 0 6px;
+  }
   .hero-number {
-    font-family: var(--mono);
-    font-size: clamp(40px, 5vw, 56px);
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    margin: 8px 0 6px;
-    font-variant-numeric: tabular-nums;
-    color: #fff;
+    font-family: var(--mono); font-size: clamp(38px, 4.8vw, 54px); font-weight: 800;
+    letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: #fff;
   }
-
-  .hero-split {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin: 10px 0 14px;
+  .delta-badge {
+    font-size: 12.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: 4px;
   }
+  .delta-badge.better { background: var(--prod-soft); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
+  .delta-badge.worse { background: var(--burn-soft); color: #ff8e96; border: 1px solid rgba(255,77,90,0.35); }
+  .delta-badge.flat { background: var(--neutral-soft); color: var(--text-dim); border: 1px solid var(--border); }
 
+  /* Daily Soft Budget Bar */
+  .budget-wrap { margin: 10px 0 12px; }
+  .budget-head {
+    display: flex; justify-content: space-between; font-size: 12px; color: var(--text-dim);
+    margin-bottom: 5px; font-weight: 600;
+  }
+  .budget-track { height: 8px; border-radius: 999px; background: rgba(255,255,255,0.07); overflow: hidden; }
+  .budget-fill { height: 100%; border-radius: 999px; transition: width 0.35s ease, background 0.3s ease; }
+  .budget-fill.ok { background: linear-gradient(90deg, #16a34a, #4ade80); }
+  .budget-fill.warn { background: linear-gradient(90deg, #d97706, #fbbf24); }
+  .budget-fill.over { background: linear-gradient(90deg, #dc2626, #ff4d5a); }
+
+  .hero-split { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
   .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 5px 11px;
-    border-radius: 999px;
-    font-size: 12.5px;
-    font-weight: 600;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid var(--border);
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+    font-size: 12.3px; font-weight: 600; background: rgba(255,255,255,0.05); border: 1px solid var(--border);
     font-variant-numeric: tabular-nums;
   }
-  .pill.pc { border-color: rgba(255, 77, 90, 0.35); color: #ff8e96; background: var(--burn-soft); }
-  .pill.mob { border-color: rgba(245, 158, 11, 0.38); color: #fbbf24; background: var(--mobile-soft); }
-  .pill.prod { border-color: rgba(34, 197, 94, 0.35); color: #4ade80; background: var(--prod-soft); }
-  .pill.overlap { border-color: rgba(168, 85, 247, 0.35); color: #c084fc; background: rgba(168, 85, 247, 0.14); }
+  .pill.pc { border-color: rgba(255,77,90,0.35); color: #ff8e96; background: var(--burn-soft); }
+  .pill.mob { border-color: rgba(245,158,11,0.38); color: #fbbf24; background: var(--mobile-soft); }
+  .pill.prod { border-color: rgba(34,197,94,0.35); color: #4ade80; background: var(--prod-soft); }
+  .pill.overlap { border-color: rgba(168,85,247,0.35); color: var(--purple); background: rgba(168,85,247,0.14); }
+
+  /* Deep Behavior Telemetry Strip */
+  .insights-strip {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;
+  }
+  .ins-tile {
+    background: rgba(8,11,16,0.58); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px;
+  }
+  .ins-k { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-weight: 700; }
+  .ins-v { font-family: var(--mono); font-size: 16px; font-weight: 800; color: var(--text); margin-top: 2px; }
+  .ins-s { font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .pace-box {
-    background: rgba(8, 11, 16, 0.65);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 11px 14px;
-    font-size: 13px;
-    color: var(--text-dim);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    background: rgba(8, 11, 16, 0.65); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 13px; font-size: 12.8px; color: var(--text-dim);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
   }
   .pace-box strong { color: var(--text); }
   .pace-highlight { color: #ff8e96 !important; font-weight: 700; }
 
   /* Right-now Live Stack */
-  .live-stack {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .device-card {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .device-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
+  .live-stack { display: flex; flex-direction: column; gap: 12px; }
+  .device-card { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+  .device-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .device-name {
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--text-dim);
-    display: flex;
-    align-items: center;
-    gap: 7px;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--text-dim); display: flex; align-items: center; gap: 7px;
   }
-
   .badge {
-    font-size: 11px;
-    font-weight: 700;
-    padding: 3px 8px;
-    border-radius: 6px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+    text-transform: uppercase; letter-spacing: 0.04em;
   }
-  .badge.burn { background: var(--burn-soft); color: var(--burn); border: 1px solid rgba(255, 77, 90, 0.35); }
-  .badge.productive { background: var(--prod-soft); color: var(--prod); border: 1px solid rgba(34, 197, 94, 0.3); }
+  .badge.burn { background: var(--burn-soft); color: var(--burn); border: 1px solid rgba(255,77,90,0.35); }
+  .badge.productive { background: var(--prod-soft); color: var(--prod); border: 1px solid rgba(34,197,94,0.3); }
   .badge.neutral { background: var(--neutral-soft); color: var(--text-dim); border: 1px solid var(--border); }
   .badge.ok { background: var(--prod-soft); color: #4ade80; }
   .badge.warn { background: var(--mobile-soft); color: #fbbf24; }
+  .device-activity { font-size: 17px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .device-meta { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .device-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 72%; }
 
-  .device-activity {
-    font-size: 17px;
-    font-weight: 700;
-    color: var(--text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  .grid-2 { display: grid; grid-template-columns: 1.1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .section-title { font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; }
+  .section-sub { font-size: 12px; color: var(--text-muted); }
 
-  .device-meta {
-    font-size: 12px;
-    color: var(--text-muted);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .device-title {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 72%;
-  }
-
-  /* Main 2-column grid */
-  .grid-2 {
-    display: grid;
-    grid-template-columns: 1.1fr 1fr;
-    gap: 16px;
-    margin-bottom: 16px;
-  }
-
-  .section-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 14px;
-    flex-wrap: wrap;
-  }
-
-  .section-title {
-    font-size: 14.5px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-  }
-
-  .section-sub {
-    font-size: 12px;
-    color: var(--text-muted);
-  }
-
-  /* Breakdown Bars */
-  .breakdown-list {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    max-height: 360px;
-    overflow-y: auto;
-    padding-right: 4px;
-  }
-
-  .b-row {
-    background: rgba(8, 11, 16, 0.45);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px 12px;
-  }
-
-  .b-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 6px;
-  }
-
-  .b-left {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  .dev-tag {
-    font-size: 10px;
-    font-weight: 800;
-    padding: 2px 6px;
-    border-radius: 5px;
-    text-transform: uppercase;
-    flex-shrink: 0;
-  }
-  .dev-tag.pc { background: rgba(96, 165, 250, 0.15); color: #93c5fd; }
+  .breakdown-list { display: flex; flex-direction: column; gap: 9px; max-height: 360px; overflow-y: auto; padding-right: 4px; }
+  .b-row { background: rgba(8,11,16,0.45); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .b-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .b-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .dev-tag { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px; text-transform: uppercase; flex-shrink: 0; }
+  .dev-tag.pc { background: rgba(96,165,250,0.15); color: #93c5fd; }
   .dev-tag.mobile { background: var(--mobile-soft); color: #fbbf24; }
-
-  .b-label {
-    font-size: 13.5px;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .b-right {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-    font-family: var(--mono);
-    font-size: 13px;
-    font-weight: 700;
-  }
-
-  .b-pct {
-    font-size: 11px;
-    color: var(--text-muted);
-    font-weight: 500;
-  }
-
-  .bar-track {
-    height: 7px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.06);
-    overflow: hidden;
-  }
-
-  .bar-fill {
-    height: 100%;
-    border-radius: 999px;
-    transition: width 0.35s ease;
-  }
+  .dev-tag.both { background: rgba(168,85,247,0.18); color: var(--purple); }
+  .b-label { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .b-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; font-family: var(--mono); font-size: 13px; font-weight: 700; }
+  .b-pct { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+  .bar-track { height: 7px; border-radius: 999px; background: rgba(255,255,255,0.06); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
   .bar-fill.burn-pc { background: linear-gradient(90deg, #ff4d5a, #ff7a6b); }
   .bar-fill.burn-mobile { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
   .bar-fill.productive { background: linear-gradient(90deg, #16a34a, #4ade80); }
   .bar-fill.neutral { background: #64748b; }
+  .bar-fill.reddit { background: linear-gradient(90deg, #ff4500, #fb923c); }
 
-  /* Hourly & Daily Charts */
+  /* Hourly Chart */
   .chart-box {
-    height: 220px;
-    display: flex;
-    align-items: flex-end;
-    gap: 4px;
-    padding: 14px 4px 26px;
-    position: relative;
-    border-bottom: 1px solid var(--border);
+    height: 220px; display: flex; align-items: flex-end; gap: 4px; padding: 14px 4px 26px;
+    position: relative; border-bottom: 1px solid var(--border);
   }
-
-  .h-col {
-    flex: 1;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    align-items: center;
-    position: relative;
-    cursor: default;
-  }
-
-  .h-stack {
-    width: 100%;
-    max-width: 18px;
-    display: flex;
-    flex-direction: column-reverse;
-    border-radius: 4px 4px 0 0;
-    overflow: hidden;
-    min-height: 2px;
-    background: rgba(255, 255, 255, 0.04);
-  }
-
+  .h-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative; }
+  .h-stack { width: 100%; max-width: 18px; display: flex; flex-direction: column-reverse; border-radius: 4px 4px 0 0; overflow: hidden; min-height: 2px; background: rgba(255,255,255,0.04); }
   .h-seg-pc { background: var(--burn); width: 100%; }
   .h-seg-mob { background: var(--mobile); width: 100%; }
-  .h-seg-prod { background: rgba(34, 197, 94, 0.45); width: 100%; }
-
-  .h-lbl {
-    position: absolute;
-    bottom: -22px;
-    font-size: 10px;
-    color: var(--text-muted);
-    font-family: var(--mono);
-    white-space: nowrap;
-  }
-
-  .h-col:hover .h-tip {
-    opacity: 1;
-    pointer-events: auto;
-    transform: translate(-50%, -6px);
-  }
-
+  .h-seg-prod { background: rgba(34,197,94,0.45); width: 100%; }
+  .h-lbl { position: absolute; bottom: -22px; font-size: 10px; color: var(--text-muted); font-family: var(--mono); white-space: nowrap; }
+  .h-col:hover .h-tip { opacity: 1; pointer-events: auto; transform: translate(-50%, -6px); }
   .h-tip {
-    opacity: 0;
-    pointer-events: none;
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    transform: translate(-50%, 0);
-    background: #05070a;
-    border: 1px solid var(--border-bright);
-    border-radius: 8px;
-    padding: 6px 9px;
-    font-size: 11px;
-    white-space: nowrap;
-    z-index: 20;
-    transition: all 0.12s;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    opacity: 0; pointer-events: none; position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, 0);
+    background: #05070a; border: 1px solid var(--border-bright); border-radius: 8px; padding: 6px 9px;
+    font-size: 11px; white-space: nowrap; z-index: 20; transition: all 0.12s; box-shadow: 0 8px 24px rgba(0,0,0,0.6);
   }
-
-  .legend {
-    display: flex;
-    gap: 14px;
-    font-size: 11.5px;
-    color: var(--text-dim);
-    margin-top: 10px;
-    flex-wrap: wrap;
-  }
+  .legend { display: flex; gap: 14px; font-size: 11.5px; color: var(--text-dim); margin-top: 10px; flex-wrap: wrap; }
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
   .swatch { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
 
   /* Trend chart */
-  .trend-box {
-    height: 170px;
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
-    padding: 12px 4px 28px;
-  }
+  .trend-box { height: 170px; display: flex; align-items: flex-end; gap: 8px; padding: 12px 4px 28px; }
+  .t-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative; }
+  .t-val { font-size: 10.5px; font-family: var(--mono); color: var(--text-dim); margin-bottom: 4px; }
+  .t-stack { width: 100%; max-width: 34px; display: flex; flex-direction: column-reverse; border-radius: 6px 6px 2px 2px; overflow: hidden; background: rgba(255,255,255,0.04); min-height: 3px; }
+  .t-lbl { position: absolute; bottom: -24px; font-size: 10.5px; color: var(--text-muted); font-family: var(--mono); }
 
-  .t-col {
-    flex: 1;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    align-items: center;
-    position: relative;
-  }
+  /* Shorts & Subreddit Deep Dive */
+  .shorts-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .sub-list { display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; }
 
-  .t-val {
-    font-size: 10.5px;
-    font-family: var(--mono);
-    color: var(--text-dim);
-    margin-bottom: 4px;
-  }
-
-  .t-stack {
-    width: 100%;
-    max-width: 34px;
-    display: flex;
-    flex-direction: column-reverse;
-    border-radius: 6px 6px 2px 2px;
-    overflow: hidden;
-    background: rgba(255, 255, 255, 0.04);
-    min-height: 3px;
-  }
-
-  .t-lbl {
-    position: absolute;
-    bottom: -24px;
-    font-size: 10.5px;
-    color: var(--text-muted);
-    font-family: var(--mono);
-  }
-
-  /* Sessions Table */
-  .table-wrap {
-    overflow-x: auto;
-    max-height: 360px;
-    overflow-y: auto;
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12.8px;
-  }
-
+  /* Table */
+  .table-wrap { overflow-x: auto; max-height: 360px; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.8px; }
   th {
-    text-align: left;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-muted);
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--border);
-    position: sticky;
-    top: 0;
-    background: var(--bg-card);
+    text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--text-muted); padding: 8px 10px; border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; background: var(--bg-card);
   }
-
-  td {
-    padding: 9px 10px;
-    border-bottom: 1px solid rgba(34, 45, 64, 0.55);
-    vertical-align: middle;
-  }
-
-  tr:hover td { background: rgba(255, 255, 255, 0.02); }
-
+  td { padding: 9px 10px; border-bottom: 1px solid rgba(34,45,64,0.55); vertical-align: middle; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
   .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-
-  .empty {
-    text-align: center;
-    padding: 28px 14px;
-    color: var(--text-muted);
-    font-size: 13px;
-  }
+  .empty { text-align: center; padding: 24px 14px; color: var(--text-muted); font-size: 13px; }
 
   /* Modals */
   .modal-backdrop {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(4, 6, 10, 0.78);
-    backdrop-filter: blur(4px);
-    z-index: 100;
-    align-items: center;
-    justify-content: center;
-    padding: 18px;
+    display: none; position: fixed; inset: 0; background: rgba(4,6,10,0.78); backdrop-filter: blur(4px);
+    z-index: 100; align-items: center; justify-content: center; padding: 18px;
   }
   .modal-backdrop.open { display: flex; }
-
   .modal {
-    background: var(--bg-elev);
-    border: 1px solid var(--border-bright);
-    border-radius: 16px;
-    width: 100%;
-    max-width: 640px;
-    max-height: 86vh;
-    overflow-y: auto;
-    padding: 22px 24px;
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    background: var(--bg-elev); border: 1px solid var(--border-bright); border-radius: 16px;
+    width: 100%; max-width: 660px; max-height: 88vh; overflow-y: auto; padding: 22px 24px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.65);
   }
-
-  .modal-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 16px;
-  }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
   .modal-head h2 { font-size: 17px; }
-
   .pin-banner {
-    background: rgba(8, 11, 16, 0.8);
-    border: 1px dashed var(--border-bright);
-    border-radius: 12px;
-    padding: 16px;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
-    margin-bottom: 16px;
+    background: rgba(8,11,16,0.8); border: 1px dashed var(--border-bright); border-radius: 12px;
+    padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px;
   }
-
-  .pin-big {
-    font-family: var(--mono);
-    font-size: 28px;
-    font-weight: 800;
-    letter-spacing: 0.14em;
-    color: #fff;
-  }
-
-  .preset-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 8px 0 12px;
-  }
-
+  .pin-big { font-family: var(--mono); font-size: 28px; font-weight: 800; letter-spacing: 0.14em; color: #fff; }
+  .preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
   .preset-chip {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    color: var(--text-dim);
-    padding: 6px 12px;
-    border-radius: 999px;
-    font-size: 12.5px;
-    font-weight: 600;
-    cursor: pointer;
+    background: var(--bg-card); border: 1px solid var(--border); color: var(--text-dim);
+    padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; cursor: pointer;
   }
-  .preset-chip.active {
-    background: var(--burn-soft);
-    border-color: var(--burn);
-    color: #fff;
-  }
-
+  .preset-chip.active { background: var(--burn-soft); border-color: var(--burn); color: #fff; }
   .text-input {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 8px 12px;
-    border-radius: 9px;
-    font-size: 13px;
-    width: 100%;
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 8px 12px; border-radius: 9px; font-size: 13px; width: 100%;
   }
-
-  .rules-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-top: 10px;
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 12px; border-radius: 10px; background: var(--bg-card); border: 1px solid var(--border);
+    margin-bottom: 8px;
   }
-
+  .toggle-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--burn); cursor: pointer; }
+  .rules-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
   .rule-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 8px 11px;
-    border-radius: 9px;
-    background: var(--bg-card);
-    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 11px; border-radius: 9px; background: var(--bg-card); border: 1px solid var(--border);
   }
-
-  .rule-seg {
-    display: inline-flex;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    padding: 2px;
-    gap: 2px;
-  }
-
+  .rule-seg { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 2px; gap: 2px; }
   .rule-seg button {
-    border: none;
-    background: transparent;
-    color: var(--text-muted);
-    font-size: 11px;
-    font-weight: 700;
-    padding: 4px 8px;
-    border-radius: 5px;
-    cursor: pointer;
+    border: none; background: transparent; color: var(--text-muted); font-size: 11px; font-weight: 700;
+    padding: 4px 8px; border-radius: 5px; cursor: pointer;
   }
   .rule-seg button.act-burn { background: var(--burn); color: #fff; }
   .rule-seg button.act-neutral { background: var(--neutral); color: #fff; }
   .rule-seg button.act-productive { background: var(--prod); color: #08120c; }
-
   .step-box {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px 14px;
-    margin-bottom: 10px;
-    font-size: 13px;
-    color: var(--text-dim);
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 10px; font-size: 13px; color: var(--text-dim);
   }
   .step-box strong { color: var(--text); }
   .step-box code {
-    font-family: var(--mono);
-    font-size: 12px;
-    background: rgba(255,255,255,0.07);
-    padding: 2px 6px;
-    border-radius: 5px;
-    color: #e2e8f0;
+    font-family: var(--mono); font-size: 12px; background: rgba(255,255,255,0.07);
+    padding: 2px 6px; border-radius: 5px; color: #e2e8f0;
   }
 
-  @media (max-width: 900px) {
+  @media (max-width: 920px) {
     .hero-grid, .grid-2 { grid-template-columns: 1fr; }
-    .pin-banner { grid-template-columns: 1fr; }
+    .insights-strip, .shorts-grid, .pin-banner { grid-template-columns: 1fr; }
   }
 </style>
 </head>
@@ -767,7 +319,7 @@
     <div class="brand">
       <div class="brand-mark">TT</div>
       <div>
-        <h1>TimeTruth</h1>
+        <h1>TimeTruth <span style="font-size:11px;color:var(--text-muted);font-weight:600;">v2</span></h1>
         <div class="brand-sub">
           <span class="dot" id="sseDot"></span>
           <span id="sseStatus">Connecting live stream…</span>
@@ -783,8 +335,9 @@
         <button data-range="30d">30 Days</button>
       </div>
       <input type="date" id="datePicker" title="Pick a specific date">
-      <button class="btn" id="btnSetup">📱 Phone &amp; Edge Setup</button>
-      <button class="btn" id="btnRules">⚙ Wording &amp; Rules</button>
+      <button class="btn" id="btnPause">⏸ Pause PC</button>
+      <button class="btn" id="btnSetup">📱 Setup &amp; PIN</button>
+      <button class="btn" id="btnRules">⚙ Settings &amp; Rules</button>
       <button class="btn" id="btnExport">↓ CSV</button>
     </div>
   </header>
@@ -796,13 +349,45 @@
         <span id="heroBurnLabel">TIME BURNED · TODAY</span>
         <span id="heroRangeDates" class="mono" style="color:var(--text-muted);font-weight:500;"></span>
       </div>
-      <div class="hero-number" id="heroTotal">0m</div>
+
+      <div class="hero-top-row">
+        <div class="hero-number" id="heroTotal">0m</div>
+        <span class="delta-badge flat" id="heroDelta" style="display:none;"></span>
+      </div>
+
+      <div class="budget-wrap" id="budgetWrap" style="display:none;">
+        <div class="budget-head">
+          <span id="budgetText">Daily Soft Target: 0m / 30m</span>
+          <span id="budgetPct" class="mono">0%</span>
+        </div>
+        <div class="budget-track">
+          <div class="budget-fill ok" id="budgetFill" style="width:0%"></div>
+        </div>
+      </div>
 
       <div class="hero-split">
         <span class="pill pc">💻 PC: <strong id="heroPC">0m</strong></span>
         <span class="pill mob">📱 Mobile: <strong id="heroMobile">0m</strong></span>
         <span class="pill prod">✓ Productive: <strong id="heroProd">0m</strong></span>
-        <span class="pill overlap" id="heroOverlapPill" style="display:none;">⚡ Both screens at once: <strong id="heroOverlap">0m</strong></span>
+        <span class="pill overlap" id="heroOverlapPill" style="display:none;">⚡ Both screens: <strong id="heroOverlap">0m</strong></span>
+      </div>
+
+      <div class="insights-strip">
+        <div class="ins-tile">
+          <div class="ins-k">Shorts Scrolled</div>
+          <div class="ins-v" id="insShorts">0</div>
+          <div class="ins-s" id="insShortsSub">PC 0 · Mobile 0</div>
+        </div>
+        <div class="ins-tile">
+          <div class="ins-k">Distraction Pickups</div>
+          <div class="ins-v" id="insPickups">0</div>
+          <div class="ins-s">Times you opened burn apps</div>
+        </div>
+        <div class="ins-tile">
+          <div class="ins-k">Longest Binge</div>
+          <div class="ins-v" id="insBinge">—</div>
+          <div class="ins-s" id="insBingeSub">No binge logged</div>
+        </div>
       </div>
 
       <div class="pace-box">
@@ -852,7 +437,7 @@
     <div class="card">
       <div class="section-head">
         <div>
-          <div class="section-title" id="breakdownTitle">Where Your Time Went</div>
+          <div class="section-title">Where Your Time Went</div>
           <div class="section-sub">Combined PC + Mobile ranked by total duration</div>
         </div>
         <div class="seg" id="breakdownFilter">
@@ -883,46 +468,77 @@
     </div>
   </div>
 
-  <!-- Trend + Recent Sessions -->
+  <!-- Deep Dive (Subreddits & Shorts) + Daily Trend -->
   <div class="grid-2">
     <div class="card">
       <div class="section-head">
         <div>
-          <div class="section-title" id="trendTitle">7-Day Burn Trend</div>
-          <div class="section-sub">Track whether your daily burned time is dropping</div>
+          <div class="section-title">Reddit Subreddits &amp; YouTube Shorts Deep Dive</div>
+          <div class="section-sub">Exact subreddits (Edge + Brave) and Shorts scroll metrics</div>
         </div>
       </div>
-      <div class="trend-box" id="trendChart"></div>
+      <div class="shorts-grid">
+        <div class="ins-tile">
+          <div class="ins-k">Shorts Time</div>
+          <div class="ins-v" id="ddShortsTime">0m</div>
+          <div class="ins-s" id="ddShortsAvg">Avg — / short</div>
+        </div>
+        <div class="ins-tile">
+          <div class="ins-k">PC Edge Shorts</div>
+          <div class="ins-v" id="ddPCShorts">0</div>
+          <div class="ins-s">Individual videos</div>
+        </div>
+        <div class="ins-tile">
+          <div class="ins-k">Mobile Shorts</div>
+          <div class="ins-v" id="ddMobShorts">0</div>
+          <div class="ins-s">Brave &amp; App</div>
+        </div>
+      </div>
+      <div style="font-size:12px;font-weight:700;color:var(--text-dim);margin-bottom:8px;">Top Subreddits</div>
+      <div class="sub-list" id="subredditList">
+        <div class="empty" style="padding:14px;">No Reddit sessions tracked in this range.</div>
+      </div>
     </div>
 
     <div class="card">
       <div class="section-head">
         <div>
-          <div class="section-title">Session Log</div>
-          <div class="section-sub">Exact timestamped PC &amp; Mobile activity</div>
-        </div>
-        <div class="seg" id="sessFilter">
-          <button data-sf="burn" class="active">Burned</button>
-          <button data-sf="all">All</button>
-          <button data-sf="pc">PC</button>
-          <button data-sf="mobile">Mobile</button>
+          <div class="section-title" id="trendTitle">7-Day Burn Trend</div>
+          <div class="section-sub">Compare your daily burned time across recent days</div>
         </div>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Device</th>
-              <th>Activity</th>
-              <th style="text-align:right;">Duration</th>
-            </tr>
-          </thead>
-          <tbody id="sessionTbody">
-            <tr><td colspan="4" class="empty">No sessions logged yet.</td></tr>
-          </tbody>
-        </table>
+      <div class="trend-box" id="trendChart"></div>
+    </div>
+  </div>
+
+  <!-- Session Log Full Width -->
+  <div class="card">
+    <div class="section-head">
+      <div>
+        <div class="section-title">Session Log</div>
+        <div class="section-sub">Exact timestamped PC &amp; Mobile activity with subreddit / Shorts counts</div>
       </div>
+      <div class="seg" id="sessFilter">
+        <button data-sf="burn" class="active">Burned</button>
+        <button data-sf="all">All</button>
+        <button data-sf="pc">PC</button>
+        <button data-sf="mobile">Mobile</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Device</th>
+            <th>Activity &amp; Detail</th>
+            <th style="text-align:right;">Duration</th>
+          </tr>
+        </thead>
+        <tbody id="sessionTbody">
+          <tr><td colspan="4" class="empty">No sessions logged yet.</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 </div>
@@ -948,32 +564,31 @@
     </div>
 
     <div class="step-box">
-      <strong>1. Pair Android App (1 minute):</strong><br>
-      Install <code>TimeTruth.apk</code> on your phone, connect to the same Wi-Fi, tap <strong>Scan Wi-Fi</strong> (or enter the address above), enter the 6-digit PIN, grant <strong>Usage Access</strong> + <strong>Accessibility</strong> (for exact Brave URL &amp; YouTube Shorts detection), and tap <strong>Start Tracking</strong>.
+      <strong>1. System Tray App:</strong> TimeTruth runs silently in your Windows taskbar tray (bottom-right). Right-click the tray icon anytime to copy the PIN, toggle the Floating Pill, enable Start with Windows, or exit.
     </div>
 
     <div class="step-box">
-      <strong>2. Load Edge Extension for Exact YouTube Shorts Tracking (10 seconds):</strong><br>
-      Open <code>edge://extensions</code> in Microsoft Edge → enable <strong>Developer mode</strong> → click <strong>Load unpacked</strong> → select the <code>edge-extension</code> folder. Without it, Edge still tracks YouTube via window titles, but the extension separates <strong>YouTube Shorts</strong> from regular videos with 100% precision.
+      <strong>2. Load Edge Extension (10 seconds):</strong><br>
+      Open <code>edge://extensions</code> → enable <strong>Developer mode</strong> → click <strong>Load unpacked</strong> → select the <code>edge-extension</code> folder. This unlocks exact <strong>YouTube Shorts video counts</strong> and <strong>Subreddit</strong> breakdowns on PC.
     </div>
 
     <div class="step-box" style="margin-bottom:0;">
-      <strong>Data Privacy:</strong> All logs stay locally on this PC in <code id="setupDataDir">—</code>. Nothing is sent to any cloud server.
+      <strong>3. Local Storage:</strong> All data stays 100% locally in <code id="setupDataDir">—</code>.
     </div>
   </div>
 </div>
 
-<!-- Wording & Category Rules Modal -->
+<!-- Settings & Rules Modal -->
 <div class="modal-backdrop" id="rulesModal">
   <div class="modal">
     <div class="modal-head">
-      <h2>⚙ Wording &amp; Category Rules</h2>
+      <h2>⚙ Settings, Wording &amp; Category Rules</h2>
       <button class="btn" onclick="closeModals()">✕ Close</button>
     </div>
 
-    <div style="margin-bottom:18px;">
+    <div style="margin-bottom:16px;">
       <div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">Psychological Label Wording</div>
-      <div style="font-size:12px;color:var(--text-dim);">Pick the wording that hits hardest for you (also syncs to your Android live notification).</div>
+      <div style="font-size:12px;color:var(--text-dim);">Syncs automatically to both this dashboard and your Android live notification.</div>
       <div class="preset-row" id="presetRow"></div>
       <div style="display:flex;gap:8px;">
         <input type="text" id="customBurnInput" class="text-input" placeholder="Custom label (e.g. Time Burned)" maxlength="32">
@@ -981,22 +596,59 @@
       </div>
     </div>
 
-    <div style="margin-bottom:18px;">
-      <div style="font-size:12.5px;font-weight:700;margin-bottom:6px;">PC Idle Pause Threshold</div>
-      <div style="display:flex;align-items:center;gap:10px;">
-        <select id="idleSelect" class="text-input" style="max-width:200px;">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+      <div>
+        <div style="font-size:12.5px;font-weight:700;margin-bottom:5px;">Daily Soft Target (Tracking Only)</div>
+        <select id="budgetSelect" class="text-input">
+          <option value="0">Off</option>
+          <option value="15">15 minutes / day</option>
+          <option value="30">30 minutes / day (Recommended)</option>
+          <option value="45">45 minutes / day</option>
+          <option value="60">1 hour / day</option>
+          <option value="90">1.5 hours / day</option>
+          <option value="120">2 hours / day</option>
+        </select>
+      </div>
+      <div>
+        <div style="font-size:12.5px;font-weight:700;margin-bottom:5px;">PC Idle Pause Threshold</div>
+        <select id="idleSelect" class="text-input">
           <option value="60">1 minute AFK</option>
           <option value="120">2 minutes AFK (Recommended)</option>
           <option value="180">3 minutes AFK</option>
           <option value="300">5 minutes AFK</option>
         </select>
-        <span style="font-size:12px;color:var(--text-muted);">Audible focused videos stay active up to 15m.</span>
       </div>
     </div>
 
+    <div style="margin-bottom:16px;">
+      <label class="toggle-row">
+        <div>
+          <div style="font-size:13px;font-weight:600;">Floating Burn Counter Pill on PC</div>
+          <div style="font-size:11.5px;color:var(--text-dim);">Appears quietly in top-right only while on Shorts / Reddit / YouTube; vanishes when working.</div>
+        </div>
+        <input type="checkbox" id="chkFloatingPill">
+      </label>
+
+      <label class="toggle-row">
+        <div>
+          <div style="font-size:13px;font-weight:600;">Silent Budget Milestone Alerts</div>
+          <div style="font-size:11.5px;color:var(--text-dim);">One quiet Windows tray notification if you cross your daily soft target (1× and 2×).</div>
+        </div>
+        <input type="checkbox" id="chkMilestones">
+      </label>
+
+      <label class="toggle-row">
+        <div>
+          <div style="font-size:13px;font-weight:600;">Start Automatically with Windows</div>
+          <div style="font-size:11.5px;color:var(--text-dim);">Launches silently in the taskbar tray whenever you sign in to Windows.</div>
+        </div>
+        <input type="checkbox" id="chkAutoStart">
+      </label>
+    </div>
+
     <div>
-      <div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">What Counts as Burned vs Productive?</div>
-      <div style="font-size:12px;color:var(--text-dim);">Changes re-calculate today and all past history immediately without losing raw data.</div>
+      <div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">Category Rules (Burn vs Neutral vs Productive)</div>
+      <div style="font-size:12px;color:var(--text-dim);">Re-calculates today and all past history immediately without losing raw data.</div>
       <div class="rules-list" id="rulesList"></div>
     </div>
   </div>
@@ -1050,8 +702,7 @@ function fmtHourShort(h) {
 }
 
 function fmtTimeClock(ms) {
-  const d = new Date(ms);
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
 function fmtAgo(ms) {
@@ -1073,7 +724,7 @@ async function fetchStats() {
     if (!res.ok) return;
     state.stats = await res.json();
     renderStats();
-  } catch (e) {}
+  } catch (_) {}
 }
 
 async function fetchSettings() {
@@ -1082,23 +733,71 @@ async function fetchSettings() {
     if (!res.ok) return;
     state.settings = await res.json();
     renderSettingsModal();
-  } catch (e) {}
+  } catch (_) {}
+}
+
+function renderBudgetBar(totalSec, budgetMin, dayCount) {
+  const wrap = document.getElementById('budgetWrap');
+  if (!budgetMin || budgetMin <= 0 || dayCount > 1) {
+    wrap.style.display = 'none';
+    return;
+  }
+  wrap.style.display = 'block';
+  const budgetSec = budgetMin * 60;
+  const pct = Math.round((totalSec / budgetSec) * 100);
+  const clamped = Math.min(100, pct);
+  const fill = document.getElementById('budgetFill');
+  fill.style.width = `${clamped}%`;
+  fill.className = 'budget-fill ' + (pct >= 100 ? 'over' : pct >= 75 ? 'warn' : 'ok');
+  document.getElementById('budgetText').textContent = `Daily Soft Target: ${fmtDur(totalSec)} / ${budgetMin}m`;
+  document.getElementById('budgetPct').textContent = `${pct}%`;
+}
+
+function renderDeltaBadge(deltaSec, prevSec, range) {
+  const el = document.getElementById('heroDelta');
+  if (prevSec <= 0 && deltaSec === 0) {
+    el.style.display = 'none';
+    return;
+  }
+  const compLabel = range === 'today' ? 'vs yesterday' : range === 'yesterday' ? 'vs prior day' : 'vs prior period';
+  el.style.display = 'inline-flex';
+  if (deltaSec < -30) {
+    el.className = 'delta-badge better';
+    el.textContent = `▼ ${fmtDur(Math.abs(deltaSec))} less ${compLabel}`;
+  } else if (deltaSec > 30) {
+    el.className = 'delta-badge worse';
+    el.textContent = `▲ +${fmtDur(deltaSec)} more ${compLabel}`;
+  } else {
+    el.className = 'delta-badge flat';
+    el.textContent = `≈ Same ${compLabel}`;
+  }
 }
 
 function renderLive() {
   const l = state.live;
   if (!l) return;
 
-  // Update browser tab title for passive awareness
   const shortBurn = fmtDur(l.today_total_burn_sec);
   document.title = `${shortBurn} ${(l.burn_label || 'burned').toLowerCase()} · TimeTruth`;
 
-  // If currently viewing Today, keep hero numbers ticking smoothly in real time
+  const pauseBtn = document.getElementById('btnPause');
+  if (l.paused) {
+    pauseBtn.textContent = '▶ Resume PC';
+    pauseBtn.classList.add('paused');
+  } else {
+    pauseBtn.textContent = '⏸ Pause PC';
+    pauseBtn.classList.remove('paused');
+  }
+
   if (state.range === 'today' && state.stats) {
     document.getElementById('heroTotal').textContent = fmtHero(l.today_total_burn_sec);
     document.getElementById('heroPC').textContent = fmtDur(l.today_pc_burn_sec);
     document.getElementById('heroMobile').textContent = fmtDur(l.today_mobile_burn_sec);
     document.getElementById('heroProd').textContent = fmtDur(l.today_productive_sec);
+    document.getElementById('insShorts').textContent = String(l.today_shorts_count || 0);
+    document.getElementById('insPickups').textContent = String(l.today_pickups || 0);
+    renderBudgetBar(l.today_total_burn_sec, l.daily_budget_min, 1);
+    renderDeltaBadge(l.delta_burn_sec, l.yesterday_burn_sec, 'today');
     if (l.today_overlap_sec > 0) {
       document.getElementById('heroOverlapPill').style.display = 'inline-flex';
       document.getElementById('heroOverlap').textContent = fmtDur(l.today_overlap_sec);
@@ -1111,12 +810,17 @@ function renderLive() {
   const pc = l.pc || {};
   const pcDot = document.getElementById('pcDot');
   const pcBadge = document.getElementById('pcCatBadge');
-  pcDot.className = 'dot ' + (pc.active ? (pc.category === 'burn' ? 'burn' : 'live') : '');
-  pcBadge.className = 'badge ' + (pc.active ? (pc.category || 'neutral') : 'neutral');
-  pcBadge.textContent = pc.active ? (pc.category === 'burn' ? 'BURNING' : pc.category.toUpperCase()) : 'IDLE';
-  document.getElementById('pcNowLabel').textContent = pc.active ? (pc.label || 'Active') : (pc.label || 'Idle');
-  document.getElementById('pcNowTitle').textContent = pc.active ? (pc.title || pc.domain || pc.app || '—') : 'Paused while AFK';
-  document.getElementById('pcNowSess').textContent = pc.active && pc.session_secs > 0 ? `Current: ${fmtDur(pc.session_secs)}` : '—';
+  pcDot.className = 'dot ' + (l.paused ? 'warn' : pc.active ? (pc.category === 'burn' ? 'burn' : 'live') : '');
+  pcBadge.className = 'badge ' + (l.paused ? 'warn' : pc.active ? (pc.category || 'neutral') : 'neutral');
+  pcBadge.textContent = l.paused ? 'PAUSED' : pc.active ? (pc.category === 'burn' ? 'BURNING' : pc.category.toUpperCase()) : 'IDLE';
+  document.getElementById('pcNowLabel').textContent = l.paused ? 'PC Tracking Paused' : pc.active ? (pc.label || 'Active') : (pc.label || 'Idle');
+  const pcDetail = pc.sub_detail && pc.target === 'reddit' ? `${pc.sub_detail} · ${pc.title || ''}` : (pc.title || pc.domain || pc.app || '—');
+  document.getElementById('pcNowTitle').textContent = pc.active ? pcDetail : (l.paused ? 'Click Resume PC to continue' : 'Paused while AFK');
+  let sessTxt = pc.active && pc.session_secs > 0 ? `Current: ${fmtDur(pc.session_secs)}` : '—';
+  if (pc.active && pc.target === 'youtube_shorts' && pc.session_shorts > 0) {
+    sessTxt += ` · ${pc.session_shorts} shorts`;
+  }
+  document.getElementById('pcNowSess').textContent = sessTxt;
 
   const extBadge = document.getElementById('extBadge');
   if (l.extension_connected) {
@@ -1137,14 +841,15 @@ function renderLive() {
     mobBadge.className = 'badge ' + (mob.active ? (mob.category || 'neutral') : 'neutral');
     mobBadge.textContent = mob.active ? (mob.category === 'burn' ? 'BURNING' : mob.category.toUpperCase()) : 'SCREEN OFF';
     document.getElementById('mobNowLabel').textContent = mob.active ? (mob.label || 'Active') : 'Screen locked / idle';
-    document.getElementById('mobNowTitle').textContent = mob.active ? (mob.title || mob.domain || mob.app || 'Connected on Wi-Fi') : 'Connected on Wi-Fi';
+    const mobSub = mob.sub_detail ? `${mob.sub_detail}` : (mob.title || mob.domain || mob.app || 'Connected on Wi-Fi');
+    document.getElementById('mobNowTitle').textContent = mob.active ? mobSub : 'Connected on Wi-Fi';
     document.getElementById('mobLastSeen').textContent = fmtAgo(mob.last_seen_ms);
   } else {
     mobDot.className = 'dot';
     mobBadge.className = 'badge neutral';
     mobBadge.textContent = mob.last_seen_ms ? 'OFF WI-FI' : 'NOT PAIRED';
     document.getElementById('mobNowLabel').textContent = mob.last_seen_ms ? 'Buffering offline on phone' : 'Waiting for Android phone';
-    document.getElementById('mobNowTitle').textContent = mob.last_seen_ms ? 'Will auto-sync when back on Wi-Fi' : 'Click "Phone & Edge Setup" above to pair';
+    document.getElementById('mobNowTitle').textContent = mob.last_seen_ms ? 'Will auto-sync when back on Wi-Fi' : 'Click "Setup & PIN" above to pair';
     document.getElementById('mobLastSeen').textContent = mob.last_seen_ms ? `Last sync: ${fmtAgo(mob.last_seen_ms)}` : '—';
   }
 }
@@ -1163,6 +868,9 @@ function renderStats() {
   document.getElementById('heroMobile').textContent = fmtDur(st.mobile_burn_sec);
   document.getElementById('heroProd').textContent = fmtDur(st.productive_sec);
 
+  renderDeltaBadge(st.delta_burn_sec, st.prev_total_burn_sec, st.range);
+  renderBudgetBar(st.total_burn_sec, st.daily_budget_min, st.day_count);
+
   if (st.overlap_burn_sec > 0) {
     document.getElementById('heroOverlapPill').style.display = 'inline-flex';
     document.getElementById('heroOverlap').textContent = fmtDur(st.overlap_burn_sec);
@@ -1170,7 +878,29 @@ function renderStats() {
     document.getElementById('heroOverlapPill').style.display = 'none';
   }
 
-  // Psychological pace projection
+  // Deep insights strip
+  document.getElementById('insShorts').textContent = String(st.shorts_count || 0);
+  document.getElementById('insShortsSub').textContent = `PC ${st.pc_shorts_count || 0} · Mobile ${st.mobile_shorts_count || 0}`;
+  document.getElementById('insPickups').textContent = String(st.burn_pickups || 0);
+  if (st.longest_binge_sec > 0) {
+    document.getElementById('insBinge').textContent = fmtDur(st.longest_binge_sec);
+    const when = st.longest_binge_start_ms ? ` at ${fmtTimeClock(st.longest_binge_start_ms)}` : '';
+    document.getElementById('insBingeSub').textContent = `${st.longest_binge_label || 'Binge'}${when}`;
+  } else {
+    document.getElementById('insBinge').textContent = '—';
+    document.getElementById('insBingeSub').textContent = 'No binge logged';
+  }
+
+  // Deep dive card
+  document.getElementById('ddShortsTime').textContent = fmtDur(st.shorts_total_sec || 0);
+  document.getElementById('ddPCShorts').textContent = String(st.pc_shorts_count || 0);
+  document.getElementById('ddMobShorts').textContent = String(st.mobile_shorts_count || 0);
+  if (st.shorts_count > 0 && st.shorts_total_sec > 0) {
+    document.getElementById('ddShortsAvg').textContent = `Avg ${Math.round(st.shorts_total_sec / st.shorts_count)}s / short`;
+  } else {
+    document.getElementById('ddShortsAvg').textContent = 'Avg — / short';
+  }
+
   const paceEl = document.getElementById('paceText');
   if (st.total_burn_sec >= 60) {
     paceEl.innerHTML = `At this pace: <strong class="pace-highlight">~${st.monthly_pace_hours} hrs / month</strong> (~${st.yearly_pace_days} full days / year) gone to distractions.`;
@@ -1186,6 +916,7 @@ function renderStats() {
   }
 
   renderBreakdown();
+  renderSubreddits();
   renderHourlyChart();
   renderTrendChart();
   renderSessions();
@@ -1244,6 +975,34 @@ function renderBreakdown() {
   }).join('');
 }
 
+function renderSubreddits() {
+  const st = state.stats;
+  const el = document.getElementById('subredditList');
+  if (!st || !st.subreddits || st.subreddits.length === 0) {
+    el.innerHTML = '<div class="empty" style="padding:14px;">No Reddit sessions tracked in this range.</div>';
+    return;
+  }
+  const maxSec = Math.max(1, st.subreddits[0].duration_sec);
+  el.innerHTML = st.subreddits.map(s => {
+    const w = Math.max(4, Math.round((s.duration_sec / maxSec) * 100));
+    return `
+      <div class="b-row" style="padding:8px 10px;">
+        <div class="b-head" style="margin-bottom:4px;">
+          <div class="b-left">
+            <span class="dev-tag ${s.device}">${s.device}</span>
+            <span class="b-label">${esc(s.subreddit)}</span>
+          </div>
+          <div class="b-right">
+            <span class="b-pct">${s.visits}×</span>
+            <span>${fmtDur(s.duration_sec)}</span>
+          </div>
+        </div>
+        <div class="bar-track"><div class="bar-fill reddit" style="width:${w}%"></div></div>
+      </div>
+    `;
+  }).join('');
+}
+
 function renderHourlyChart() {
   const st = state.stats;
   const el = document.getElementById('hourlyChart');
@@ -1251,7 +1010,6 @@ function renderHourlyChart() {
 
   const maxVal = Math.max(300, ...st.hourly.map(h => h.pc_burn_sec + h.mobile_burn_sec + h.productive_sec));
   el.innerHTML = st.hourly.map(h => {
-    const total = h.pc_burn_sec + h.mobile_burn_sec + h.productive_sec;
     const pcH = Math.round((h.pc_burn_sec / maxVal) * 100);
     const mobH = Math.round((h.mobile_burn_sec / maxVal) * 100);
     const prodH = Math.round((h.productive_sec / maxVal) * 100);
@@ -1287,7 +1045,7 @@ function renderTrendChart() {
     const pct = Math.max(3, Math.round((sum / maxVal) * 100));
     const shortDate = d.date.slice(5);
     return `
-      <div class="t-col" title="${d.date} — Total: ${fmtDur(d.total_burn_sec)} (PC ${fmtDur(d.pc_burn_sec)}, Mobile ${fmtDur(d.mobile_burn_sec)})">
+      <div class="t-col" title="${d.date} — Total: ${fmtDur(d.total_burn_sec)} (PC ${fmtDur(d.pc_burn_sec)}, Mobile ${fmtDur(d.mobile_burn_sec)}, ${d.shorts_count || 0} Shorts)">
         <div class="t-val">${d.total_burn_sec > 0 ? fmtDur(d.total_burn_sec) : ''}</div>
         <div class="t-stack" style="height:${pct}%">
           ${d.pc_burn_sec > 0 ? `<div class="h-seg-pc" style="flex:${d.pc_burn_sec}"></div>` : ''}
@@ -1324,16 +1082,23 @@ function renderSessions() {
 
   tbody.innerHTML = rows.slice(0, 80).map(s => {
     const cat = ruleMap[s.target] || 'neutral';
+    let detailPill = '';
+    if (s.target === 'youtube_shorts' && s.shorts_count > 0) {
+      detailPill = `<span class="badge warn" style="font-size:9.5px;padding:1px 6px;">${s.shorts_count} shorts</span>`;
+    } else if (s.target === 'reddit' && s.sub_detail) {
+      detailPill = `<span class="badge neutral" style="font-size:9.5px;padding:1px 6px;">${esc(s.sub_detail)}</span>`;
+    }
     return `
       <tr>
         <td class="mono" style="white-space:nowrap;color:var(--text-dim);">${fmtTimeClock(s.start_ms)} – ${fmtTimeClock(s.end_ms)}</td>
         <td><span class="dev-tag ${s.device}">${s.device}</span></td>
         <td>
-          <div style="font-weight:600;display:flex;align-items:center;gap:6px;">
+          <div style="font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span>${esc(s.label)}</span>
             <span class="badge ${cat}" style="font-size:9.5px;padding:1px 5px;">${cat}</span>
+            ${detailPill}
           </div>
-          ${s.title ? `<div style="font-size:11.5px;color:var(--text-muted);max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(s.title)}</div>` : ''}
+          ${s.title ? `<div style="font-size:11.5px;color:var(--text-muted);max-width:520px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(s.title)}</div>` : ''}
         </td>
         <td class="mono" style="text-align:right;font-weight:700;">${fmtDur(s.duration_sec)}</td>
       </tr>
@@ -1353,10 +1118,14 @@ function renderSettingsModal() {
 
   document.getElementById('customBurnInput').value = cfg.burn_label || 'Time Burned';
   document.getElementById('idleSelect').value = String(cfg.idle_timeout_sec || 120);
+  document.getElementById('budgetSelect').value = String(cfg.daily_budget_min ?? 30);
+  document.getElementById('chkFloatingPill').checked = Boolean(cfg.floating_pill);
+  document.getElementById('chkMilestones').checked = Boolean(cfg.milestone_alerts);
+  document.getElementById('chkAutoStart').checked = Boolean(cfg.autostart_enabled);
 
   const presets = cfg.burn_presets || ['Time Burned', 'Time Wasted', 'Scroll Drain', 'Life Lost'];
   document.getElementById('presetRow').innerHTML = presets.map(p => `
-    <button class="preset-chip ${p === cfg.burn_label ? 'active' : ''}" onclick="saveBurnLabel('${esc(p)}')">${esc(p)}</button>
+    <button class="preset-chip ${p === cfg.burn_label ? 'active' : ''}" onclick="patchSettings({burn_label:'${esc(p)}'})">${esc(p)}</button>
   `).join('');
 }
 
@@ -1372,35 +1141,23 @@ function renderRulesList() {
         <div class="mono" style="font-size:11px;color:var(--text-muted);">${esc(r.target)}</div>
       </div>
       <div class="rule-seg">
-        <button class="${r.category === 'burn' ? 'act-burn' : ''}" onclick="setRule('${esc(r.target)}','burn')">Burn</button>
-        <button class="${r.category === 'neutral' ? 'act-neutral' : ''}" onclick="setRule('${esc(r.target)}','neutral')">Neutral</button>
-        <button class="${r.category === 'productive' ? 'act-productive' : ''}" onclick="setRule('${esc(r.target)}','productive')">Productive</button>
+        <button class="${r.category === 'burn' ? 'act-burn' : ''}" onclick="patchSettings({rule:{target:'${esc(r.target)}',category:'burn'}})">Burn</button>
+        <button class="${r.category === 'neutral' ? 'act-neutral' : ''}" onclick="patchSettings({rule:{target:'${esc(r.target)}',category:'neutral'}})">Neutral</button>
+        <button class="${r.category === 'productive' ? 'act-productive' : ''}" onclick="patchSettings({rule:{target:'${esc(r.target)}',category:'productive'}})">Productive</button>
       </div>
     </div>
   `).join('');
 }
 
-async function saveBurnLabel(label) {
+async function patchSettings(body) {
   const res = await fetch('/api/settings', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ burn_label: label })
+    body: JSON.stringify(body)
   });
   if (res.ok) {
     state.settings = await res.json();
     renderSettingsModal();
-    await fetchStats();
-  }
-}
-
-async function setRule(target, category) {
-  const res = await fetch('/api/settings', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rule: { target, category } })
-  });
-  if (res.ok) {
-    state.settings = await res.json();
     await fetchStats();
   }
 }
@@ -1447,6 +1204,15 @@ document.querySelectorAll('#sessFilter button').forEach(btn => {
   });
 });
 
+document.getElementById('btnPause').addEventListener('click', async () => {
+  const nextPaused = !(state.live && state.live.paused);
+  await fetch('/api/pause', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paused: nextPaused })
+  });
+});
+
 document.getElementById('btnSetup').addEventListener('click', async () => {
   await fetchSettings();
   document.getElementById('setupModal').classList.add('open');
@@ -1464,23 +1230,33 @@ document.getElementById('btnExport').addEventListener('click', () => {
 
 document.getElementById('saveBurnLabelBtn').addEventListener('click', () => {
   const val = document.getElementById('customBurnInput').value.trim();
-  if (val) saveBurnLabel(val);
+  if (val) patchSettings({ burn_label: val });
 });
 
-document.getElementById('idleSelect').addEventListener('change', async (e) => {
-  const sec = parseInt(e.target.value, 10);
-  await fetch('/api/settings', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ idle_timeout_sec: sec })
-  });
+document.getElementById('budgetSelect').addEventListener('change', (e) => {
+  patchSettings({ daily_budget_min: parseInt(e.target.value, 10) });
+});
+
+document.getElementById('idleSelect').addEventListener('change', (e) => {
+  patchSettings({ idle_timeout_sec: parseInt(e.target.value, 10) });
+});
+
+document.getElementById('chkFloatingPill').addEventListener('change', (e) => {
+  patchSettings({ floating_pill: e.target.checked });
+});
+
+document.getElementById('chkMilestones').addEventListener('change', (e) => {
+  patchSettings({ milestone_alerts: e.target.checked });
+});
+
+document.getElementById('chkAutoStart').addEventListener('change', (e) => {
+  patchSettings({ autostart_enabled: e.target.checked });
 });
 
 document.querySelectorAll('.modal-backdrop').forEach(bd => {
   bd.addEventListener('click', (e) => { if (e.target === bd) closeModals(); });
 });
 
-// Live SSE + periodic full stats sync
 function connectSSE() {
   const dot = document.getElementById('sseDot');
   const txt = document.getElementById('sseStatus');

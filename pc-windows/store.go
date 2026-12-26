@@ -47,7 +47,7 @@ func NewStore(baseDir string) (*Store, error) {
 		dirty:   make(map[string]bool),
 		loc:     time.Local,
 	}
-	if err := s.loadRecentLocked(60); err != nil {
+	if err := s.loadRecentLocked(65); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -136,7 +136,6 @@ func (s *Store) UpsertSession(sess Session) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	// If ID previously lived under another date key, remove it there first.
 	if prevDate, ok := s.idIndex[sess.ID]; ok && prevDate != dateKey {
 		if prevDf, ok := s.days[prevDate]; ok {
 			delete(prevDf.Sessions, sess.ID)
@@ -146,7 +145,6 @@ func (s *Store) UpsertSession(sess Session) bool {
 
 	df := s.ensureDayLoadedLocked(dateKey)
 	if existing, ok := df.Sessions[sess.ID]; ok {
-		// Never regress an already-longer synced session due to out-of-order packets.
 		if existing.EndMS > sess.EndMS {
 			sess.EndMS = existing.EndMS
 			sess.DurationSec = (sess.EndMS - sess.StartMS) / 1000
@@ -157,6 +155,18 @@ func (s *Store) UpsertSession(sess Session) bool {
 		}
 		if sess.Title == "" && existing.Title != "" {
 			sess.Title = existing.Title
+		}
+		if sess.SubDetail == "" && existing.SubDetail != "" {
+			sess.SubDetail = existing.SubDetail
+		}
+		// Merge unique ShortIDs so updates never lose watched Shorts
+		mergedIDs := mergeUniqueStrings(existing.ShortIDs, sess.ShortIDs, 500)
+		sess.ShortIDs = mergedIDs
+		if existing.ShortsCount > sess.ShortsCount {
+			sess.ShortsCount = existing.ShortsCount
+		}
+		if len(sess.ShortIDs) > sess.ShortsCount {
+			sess.ShortsCount = len(sess.ShortIDs)
 		}
 	}
 
@@ -239,18 +249,28 @@ func normalizeSession(sess Session) Session {
 	}
 	sess.App = strings.TrimSpace(sess.App)
 	sess.Domain = strings.ToLower(strings.TrimSpace(sess.Domain))
+	sess.SubDetail = truncateTitle(sess.SubDetail, 64)
 	sess.Title = truncateTitle(sess.Title, 140)
 	sess.Source = strings.TrimSpace(sess.Source)
 
+	if len(sess.ShortIDs) > 0 {
+		sess.ShortIDs = mergeUniqueStrings(nil, sess.ShortIDs, 500)
+		if len(sess.ShortIDs) > sess.ShortsCount {
+			sess.ShortsCount = len(sess.ShortIDs)
+		}
+	}
+	if sess.Target == "youtube_shorts" && sess.ShortsCount == 0 && sess.SubDetail != "" && !strings.HasPrefix(sess.SubDetail, "r/") {
+		sess.ShortIDs = []string{sess.SubDetail}
+		sess.ShortsCount = 1
+	}
+
 	nowMS := time.Now().UnixMilli()
-	// Clamp absurd future timestamps slightly (>5 min in future) caused by clock drift.
 	if sess.EndMS > nowMS+5*60*1000 {
 		sess.EndMS = nowMS
 	}
 	if sess.EndMS < sess.StartMS {
 		sess.EndMS = sess.StartMS
 	}
-	// Cap any single session at 16 hours to guard against device sleep timestamp bugs.
 	const maxSessionMS = 16 * 3600 * 1000
 	if sess.EndMS-sess.StartMS > maxSessionMS {
 		sess.EndMS = sess.StartMS + maxSessionMS
@@ -261,6 +281,28 @@ func normalizeSession(sess Session) Session {
 	}
 	sess.DurationSec = dur
 	return sess
+}
+
+func mergeUniqueStrings(a, b []string, maxLen int) []string {
+	seen := make(map[string]struct{}, len(a)+len(b))
+	out := make([]string, 0, len(a)+len(b))
+	for _, list := range [][]string{a, b} {
+		for _, item := range list {
+			item = strings.TrimSpace(item)
+			if item == "" {
+				continue
+			}
+			if _, ok := seen[item]; ok {
+				continue
+			}
+			seen[item] = struct{}{}
+			out = append(out, item)
+			if maxLen > 0 && len(out) >= maxLen {
+				return out
+			}
+		}
+	}
+	return out
 }
 
 // ComputeStats calculates comprehensive statistics for a date range ("today", "yesterday", "7d", "30d", or "YYYY-MM-DD").
@@ -302,11 +344,9 @@ func (s *Store) ComputeStats(rangeParam string, cfg Config, now time.Time) Stats
 		dayCount = 1
 	}
 
-	// Collect relevant sessions (include startDay - 1 day to capture midnight-crossing sessions).
 	sessions := s.collectSessionsForRange(startDay.AddDate(0, 0, -1), endDay)
 
-	// Per-range interval accumulators
-	var pcBurnIv, mobileBurnIv, allBurnIv, prodIv, neutIv []interval
+	var pcBurnIv, mobileBurnIv, allBurnIv, prodIv, neutIv, shortsIv []interval
 	type bKey struct {
 		device string
 		target string
@@ -315,6 +355,22 @@ func (s *Store) ComputeStats(rangeParam string, cfg Config, now time.Time) Stats
 	breakdownMap := make(map[bKey]*TargetBreakdownRow)
 	ruleSamples := make(map[string]string)
 
+	// Subreddit tracking
+	type subAcc struct {
+		sub   string
+		pc    bool
+		mob   bool
+		dur   int64
+		visit int
+	}
+	subMap := make(map[string]*subAcc)
+
+	// Shorts counter (deduplicated unique IDs per device + fallback counts)
+	pcShortIDs := make(map[string]struct{})
+	mobShortIDs := make(map[string]struct{})
+	pcShortExtra := 0
+	mobShortExtra := 0
+
 	hourlyPCBurn := make([][]interval, 24)
 	hourlyMobBurn := make([][]interval, 24)
 	hourlyAllBurn := make([][]interval, 24)
@@ -322,6 +378,7 @@ func (s *Store) ComputeStats(rangeParam string, cfg Config, now time.Time) Stats
 	hourlyNeut := make([][]interval, 24)
 
 	var filteredSessions []Session
+	var burnSessions []Session
 
 	for _, sess := range sessions {
 		if _, ok := ruleSamples[sess.Target]; !ok {
@@ -343,6 +400,12 @@ func (s *Store) ComputeStats(rangeParam string, cfg Config, now time.Time) Stats
 		cat := EffectiveCategory(sess.Target, cfg.CategoryRules)
 		iv := interval{start: cs, end: ce}
 
+		clipped := sess
+		clipped.StartMS = cs
+		clipped.EndMS = ce
+		clipped.DurationSec = durSec
+		filteredSessions = append(filteredSessions, clipped)
+
 		switch cat {
 		case CategoryBurn:
 			allBurnIv = append(allBurnIv, iv)
@@ -351,10 +414,52 @@ func (s *Store) ComputeStats(rangeParam string, cfg Config, now time.Time) Stats
 			} else {
 				mobileBurnIv = append(mobileBurnIv, iv)
 			}
+			burnSessions = append(burnSessions, clipped)
 		case CategoryProductive:
 			prodIv = append(prodIv, iv)
 		default:
 			neutIv = append(neutIv, iv)
+		}
+
+		// Shorts metrics
+		if sess.Target == "youtube_shorts" {
+			shortsIv = append(shortsIv, iv)
+			if len(sess.ShortIDs) > 0 {
+				for _, sid := range sess.ShortIDs {
+					if sess.Device == "pc" {
+						pcShortIDs[sid] = struct{}{}
+					} else {
+						mobShortIDs[sid] = struct{}{}
+					}
+				}
+			} else if sess.ShortsCount > 0 {
+				if sess.Device == "pc" {
+					pcShortExtra += sess.ShortsCount
+				} else {
+					mobShortExtra += sess.ShortsCount
+				}
+			}
+		}
+
+		// Subreddit breakdown for Reddit sessions
+		if sess.Target == "reddit" {
+			subName := strings.TrimSpace(sess.SubDetail)
+			if subName == "" {
+				subName = "Home Feed"
+			}
+			key := strings.ToLower(subName)
+			acc, ok := subMap[key]
+			if !ok {
+				acc = &subAcc{sub: subName}
+				subMap[key] = acc
+			}
+			acc.dur += durSec
+			acc.visit++
+			if sess.Device == "pc" {
+				acc.pc = true
+			} else {
+				acc.mob = true
+			}
 		}
 
 		// Breakdown row
@@ -373,7 +478,7 @@ func (s *Store) ComputeStats(rangeParam string, cfg Config, now time.Time) Stats
 		row.DurationSec += durSec
 		row.SessionCnt++
 
-		// Split across local hours for the 24-hour heatmap
+		// Split across local hours
 		splitIntoHours(cs, ce, s.loc, func(hour int, hs, he int64) {
 			hiv := interval{start: hs, end: he}
 			switch cat {
@@ -390,12 +495,6 @@ func (s *Store) ComputeStats(rangeParam string, cfg Config, now time.Time) Stats
 				hourlyNeut[hour] = append(hourlyNeut[hour], hiv)
 			}
 		})
-
-		clipped := sess
-		clipped.StartMS = cs
-		clipped.EndMS = ce
-		clipped.DurationSec = durSec
-		filteredSessions = append(filteredSessions, clipped)
 	}
 
 	pcBurnSec := mergeIntervalSec(pcBurnIv)
@@ -407,6 +506,40 @@ func (s *Store) ComputeStats(rangeParam string, cfg Config, now time.Time) Stats
 	}
 	prodSec := mergeIntervalSec(prodIv)
 	neutSec := mergeIntervalSec(neutIv)
+	shortsTotalSec := mergeIntervalSec(shortsIv)
+
+	pcShortsTotal := len(pcShortIDs) + pcShortExtra
+	mobShortsTotal := len(mobShortIDs) + mobShortExtra
+	allShortsTotal := pcShortsTotal + mobShortsTotal
+
+	// Pickups & Longest Binge across burnSessions
+	pickups, longestBingeSec, longestLabel, longestDev, longestStart := computePickupsAndBinge(burnSessions)
+
+	// Subreddit rows sorted by duration desc
+	subreddits := make([]SubredditRow, 0, len(subMap))
+	for _, acc := range subMap {
+		dev := "mobile"
+		if acc.pc && acc.mob {
+			dev = "both"
+		} else if acc.pc {
+			dev = "pc"
+		}
+		subreddits = append(subreddits, SubredditRow{
+			Subreddit:   acc.sub,
+			Device:      dev,
+			DurationSec: acc.dur,
+			Visits:      acc.visit,
+		})
+	}
+	sort.Slice(subreddits, func(i, j int) bool {
+		if subreddits[i].DurationSec != subreddits[j].DurationSec {
+			return subreddits[i].DurationSec > subreddits[j].DurationSec
+		}
+		return subreddits[i].Subreddit < subreddits[j].Subreddit
+	})
+	if len(subreddits) > 20 {
+		subreddits = subreddits[:20]
+	}
 
 	// Hourly buckets + Peak burn hour
 	hourly := make([]HourlyBucket, 24)
@@ -448,7 +581,13 @@ func (s *Store) ComputeStats(rangeParam string, cfg Config, now time.Time) Stats
 		filteredSessions = filteredSessions[:200]
 	}
 
-	// Always compute 7-day trend ending on endDay (or 30d if range is 30d)
+	// Previous equal-length period comparison (Today vs Yesterday, 7d vs prior 7d, etc.)
+	prevEnd := startDay.AddDate(0, 0, -1)
+	prevStart := prevEnd.AddDate(0, 0, -(dayCount - 1))
+	prevTotalBurnSec := s.computePeriodBurnSec(prevStart, prevEnd, cfg)
+	deltaBurnSec := totalBurnSec - prevTotalBurnSec
+
+	// Trend chart
 	trendDays := 7
 	if normalizedRange == "30d" {
 		trendDays = 30
@@ -456,7 +595,6 @@ func (s *Store) ComputeStats(rangeParam string, cfg Config, now time.Time) Stats
 	trendStart := endDay.AddDate(0, 0, -(trendDays - 1))
 	dailyTrend := s.computeDailyTrend(trendStart, endDay, cfg)
 
-	// Known targets for the Rules panel (defaults + everything ever seen)
 	rules := s.buildRuleEntries(ruleSamples, cfg)
 
 	avgDailyBurn := totalBurnSec / int64(dayCount)
@@ -464,29 +602,140 @@ func (s *Store) ComputeStats(rangeParam string, cfg Config, now time.Time) Stats
 	yearlyPaceDays := math.Round(((float64(avgDailyBurn)*365.0)/86400.0)*10.0) / 10.0
 
 	return StatsResponse{
-		Range:            normalizedRange,
-		StartDate:        startDay.Format("2006-01-02"),
-		EndDate:          endDay.Format("2006-01-02"),
-		DayCount:         dayCount,
-		BurnLabel:        cfg.BurnLabel,
-		TotalBurnSec:     totalBurnSec,
-		PCBurnSec:        pcBurnSec,
-		MobileBurnSec:    mobileBurnSec,
-		OverlapBurnSec:   overlapSec,
-		ProductiveSec:    prodSec,
-		NeutralSec:       neutSec,
-		TotalTrackedSec:  totalBurnSec + prodSec + neutSec,
-		AvgDailyBurnSec:  avgDailyBurn,
-		MonthlyPaceHours: monthlyPaceHours,
-		YearlyPaceDays:   yearlyPaceDays,
-		PeakBurnHour:     peakHour,
-		PeakBurnHourSec:  peakHourSec,
-		Breakdown:        breakdown,
-		Hourly:           hourly,
-		DailyTrend:       dailyTrend,
-		RecentSessions:   filteredSessions,
-		Rules:            rules,
+		Range:              normalizedRange,
+		StartDate:          startDay.Format("2006-01-02"),
+		EndDate:            endDay.Format("2006-01-02"),
+		DayCount:           dayCount,
+		BurnLabel:          cfg.BurnLabel,
+		DailyBudgetMin:     cfg.DailyBudgetMin,
+		TotalBurnSec:       totalBurnSec,
+		PCBurnSec:          pcBurnSec,
+		MobileBurnSec:      mobileBurnSec,
+		OverlapBurnSec:     overlapSec,
+		ProductiveSec:      prodSec,
+		NeutralSec:         neutSec,
+		TotalTrackedSec:    totalBurnSec + prodSec + neutSec,
+		PrevTotalBurnSec:   prevTotalBurnSec,
+		DeltaBurnSec:       deltaBurnSec,
+		ShortsCount:        allShortsTotal,
+		ShortsTotalSec:     shortsTotalSec,
+		PCShortsCount:      pcShortsTotal,
+		MobileShortsCount:  mobShortsTotal,
+		BurnPickups:        pickups,
+		LongestBingeSec:    longestBingeSec,
+		LongestBingeLabel:  longestLabel,
+		LongestBingeDevice: longestDev,
+		LongestBingeStart:  longestStart,
+		AvgDailyBurnSec:    avgDailyBurn,
+		MonthlyPaceHours:   monthlyPaceHours,
+		YearlyPaceDays:     yearlyPaceDays,
+		PeakBurnHour:       peakHour,
+		PeakBurnHourSec:    peakHourSec,
+		Breakdown:          breakdown,
+		Subreddits:         subreddits,
+		Hourly:             hourly,
+		DailyTrend:         dailyTrend,
+		RecentSessions:     filteredSessions,
+		Rules:              rules,
 	}
+}
+
+func (s *Store) computePeriodBurnSec(startDay, endDay time.Time, cfg Config) int64 {
+	ws := startDay.UnixMilli()
+	we := endDay.AddDate(0, 0, 1).UnixMilli()
+	sessions := s.collectSessionsForRange(startDay.AddDate(0, 0, -1), endDay)
+	var allIv []interval
+	for _, sess := range sessions {
+		if sess.EndMS <= ws || sess.StartMS >= we {
+			continue
+		}
+		if EffectiveCategory(sess.Target, cfg.CategoryRules) != CategoryBurn {
+			continue
+		}
+		cs := maxInt64(sess.StartMS, ws)
+		ce := minInt64(sess.EndMS, we)
+		if ce > cs {
+			allIv = append(allIv, interval{start: cs, end: ce})
+		}
+	}
+	return mergeIntervalSec(allIv)
+}
+
+func computePickupsAndBinge(burnSessions []Session) (pickups int, longestSec int64, longestLabel string, longestDevice string, longestStart int64) {
+	if len(burnSessions) == 0 {
+		return 0, 0, "", "", 0
+	}
+	cp := make([]Session, len(burnSessions))
+	copy(cp, burnSessions)
+	sort.Slice(cp, func(i, j int) bool {
+		if cp[i].StartMS != cp[j].StartMS {
+			return cp[i].StartMS < cp[j].StartMS
+		}
+		return cp[i].EndMS < cp[j].EndMS
+	})
+
+	// Count pickups per device (gap > 30s starts a new pickup)
+	const pickupGapMS = 30 * 1000
+	lastEndByDev := map[string]int64{}
+	for _, s := range cp {
+		prevEnd, ok := lastEndByDev[s.Device]
+		if !ok || (s.StartMS-prevEnd) > pickupGapMS {
+			pickups++
+		}
+		if s.EndMS > prevEnd {
+			lastEndByDev[s.Device] = s.EndMS
+		}
+	}
+
+	// Longest uninterrupted burn binge across all burn sessions (gap <= 45s merged)
+	const bingeGapMS = 45 * 1000
+	curStart := cp[0].StartMS
+	curEnd := cp[0].EndMS
+	labelDur := map[string]int64{cp[0].Label: cp[0].DurationSec}
+	devDur := map[string]int64{cp[0].Device: cp[0].DurationSec}
+
+	flushBinge := func() {
+		sec := (curEnd - curStart) / 1000
+		if sec <= 0 {
+			sec = 1
+		}
+		if sec > longestSec {
+			longestSec = sec
+			longestStart = curStart
+			var bestLbl string
+			var bestLD int64
+			for l, d := range labelDur {
+				if d > bestLD {
+					bestLD = d
+					bestLbl = l
+				}
+			}
+			longestLabel = bestLbl
+			if devDur["pc"] >= devDur["mobile"] {
+				longestDevice = "pc"
+			} else {
+				longestDevice = "mobile"
+			}
+		}
+	}
+
+	for _, s := range cp[1:] {
+		if s.StartMS <= curEnd+bingeGapMS {
+			if s.EndMS > curEnd {
+				curEnd = s.EndMS
+			}
+			labelDur[s.Label] += s.DurationSec
+			devDur[s.Device] += s.DurationSec
+		} else {
+			flushBinge()
+			curStart = s.StartMS
+			curEnd = s.EndMS
+			labelDur = map[string]int64{s.Label: s.DurationSec}
+			devDur = map[string]int64{s.Device: s.DurationSec}
+		}
+	}
+	flushBinge()
+	return
 }
 
 func (s *Store) computeDailyTrend(startDay, endDay time.Time, cfg Config) []DailyTrendRow {
@@ -496,6 +745,8 @@ func (s *Store) computeDailyTrend(startDay, endDay time.Time, cfg Config) []Dail
 		ws := d.UnixMilli()
 		we := d.AddDate(0, 0, 1).UnixMilli()
 		var pcIv, mobIv, allIv, prodIv []interval
+		shortIDs := make(map[string]struct{})
+		shortExtra := 0
 		for _, sess := range sessions {
 			if sess.EndMS <= ws || sess.StartMS >= we {
 				continue
@@ -518,6 +769,15 @@ func (s *Store) computeDailyTrend(startDay, endDay time.Time, cfg Config) []Dail
 			case CategoryProductive:
 				prodIv = append(prodIv, iv)
 			}
+			if sess.Target == "youtube_shorts" {
+				if len(sess.ShortIDs) > 0 {
+					for _, sid := range sess.ShortIDs {
+						shortIDs[sid] = struct{}{}
+					}
+				} else {
+					shortExtra += sess.ShortsCount
+				}
+			}
 		}
 		rows = append(rows, DailyTrendRow{
 			Date:          d.Format("2006-01-02"),
@@ -525,6 +785,7 @@ func (s *Store) computeDailyTrend(startDay, endDay time.Time, cfg Config) []Dail
 			PCBurnSec:     mergeIntervalSec(pcIv),
 			MobileBurnSec: mergeIntervalSec(mobIv),
 			ProductiveSec: mergeIntervalSec(prodIv),
+			ShortsCount:   len(shortIDs) + shortExtra,
 		})
 	}
 	return rows
@@ -628,7 +889,6 @@ func (s *Store) collectSessionsForRange(startDay, endDay time.Time) []Session {
 // ExportCSV renders sessions for a range into CSV bytes.
 func (s *Store) ExportCSV(rangeParam string, cfg Config, now time.Time) ([]byte, error) {
 	stats := s.ComputeStats(rangeParam, cfg, now)
-	// Load all sessions for the full date window (not capped at 200)
 	startDay, _ := time.ParseInLocation("2006-01-02", stats.StartDate, s.loc)
 	endDay, _ := time.ParseInLocation("2006-01-02", stats.EndDate, s.loc)
 	ws := startDay.UnixMilli()
@@ -658,12 +918,16 @@ func (s *Store) ExportCSV(rangeParam string, cfg Config, now time.Time) ([]byte,
 	w := csv.NewWriter(&buf)
 	_ = w.Write([]string{
 		"session_id", "date", "start_time", "end_time", "duration_sec",
-		"device", "category", "target", "label", "app", "domain", "title", "source",
+		"device", "category", "target", "label", "app", "domain", "sub_detail", "shorts_count", "title", "source",
 	})
 	for _, sess := range filtered {
 		st := time.UnixMilli(sess.StartMS).In(s.loc)
 		et := time.UnixMilli(sess.EndMS).In(s.loc)
 		cat := string(EffectiveCategory(sess.Target, cfg.CategoryRules))
+		sc := sess.ShortsCount
+		if len(sess.ShortIDs) > sc {
+			sc = len(sess.ShortIDs)
+		}
 		_ = w.Write([]string{
 			sess.ID,
 			st.Format("2006-01-02"),
@@ -676,6 +940,8 @@ func (s *Store) ExportCSV(rangeParam string, cfg Config, now time.Time) ([]byte,
 			sess.Label,
 			sess.App,
 			sess.Domain,
+			sess.SubDetail,
+			strconv.Itoa(sc),
 			sess.Title,
 			sess.Source,
 		})
@@ -687,7 +953,6 @@ func (s *Store) ExportCSV(rangeParam string, cfg Config, now time.Time) ([]byte,
 	return buf.Bytes(), nil
 }
 
-// mergeIntervalSec returns total wall-clock seconds covered by the union of intervals.
 func mergeIntervalSec(ivs []interval) int64 {
 	if len(ivs) == 0 {
 		return 0

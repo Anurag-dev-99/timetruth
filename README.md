@@ -1,73 +1,45 @@
-# TimeTruth — Real-Time Windows PC + Android Time-Burn Tracker
+# TimeTruth v2.0 — Real-Time Windows PC + Android Time-Burn Tracker
 
-100% local, zero-cloud real-time tracker that combines **Windows PC** (Microsoft Edge YouTube Shorts, YouTube, Reddit, and every desktop app) + **Android** (Brave browser URLs, Reddit, YouTube Shorts, YouTube) over your home Wi-Fi into one honest live dashboard and Android notification.
+100% local, ultra-lightweight, zero-cloud real-time tracker that unifies **Windows PC** (Microsoft Edge YouTube Shorts, YouTube, Reddit, and every desktop app) + **Android** (Brave browser URLs, Reddit, YouTube Shorts, YouTube) over your home Wi-Fi.
 
 ---
 
 ## Built Deliverables (`dist/`)
 
-- **`dist/TimeTruth.exe`** — Standalone Windows 10/11 tracker & live dashboard (single binary, no runtime required)
-- **`dist/TimeTruth.apk`** — Native Android app (Android 8.0 – Android 15)
-- **`edge-extension/`** (and **`dist/TimeTruth-Edge-Extension.zip`**) — Lightweight Edge Manifest V3 extension for exact **YouTube Shorts** vs regular **YouTube** separation
+- **`dist/TimeTruth.exe`** — Native Windows 10/11 **System Tray** app (no console window, ~10–18 MB RAM, ~0.1% CPU, single-instance guard, Start with Windows, auto-hiding floating burn pill, live web dashboard)
+- **`dist/TimeTruth.apk`** — Native Android 8.0–15 app (always-visible expandable live notification, visual PC+Mobile breakdown bars, zero-poll screen-off battery mode)
+- **`edge-extension/`** (and **`dist/TimeTruth-Edge-Extension.zip`**) — Lightweight Edge Manifest V3 extension for exact **YouTube Shorts video counts** & **Subreddit** breakdowns
+
+---
+
+## What's New in v2.0
+
+### Windows PC (System Tray + Floating Pill)
+- **No console window:** Lives quietly in your Windows System Tray with a live hover tooltip (`TimeTruth · 24m burned today (PC 14m · Mobile 10m)`).
+- **Right-click Tray Menu:** Open Live Dashboard, Copy Pairing PIN, Open Data Folder, toggle **Floating Pill on Burn Sites**, toggle **Budget Milestone Alerts**, Pause/Resume PC Tracking, **Start Automatically with Windows**, and Exit.
+- **Auto-Hiding Floating Burn Pill:** Appears quietly in the top-right corner *only* while actively on a Burn site (e.g., `Shorts · 12m (19 shorts) | Today: 38m / 30m`) and disappears immediately when you switch back to productive work.
+- **Single-Instance:** Double-clicking `TimeTruth.exe` while already running opens your dashboard in the browser instead of starting a duplicate instance.
+
+### Android App (Always-Visible Notification + Visual Bars + Ultra-Light Battery)
+- **Always-Visible Expandable Silent Notification:** Shows live combined `Time Burned Today` in your status bar & main shade (zero sound/vibration), expands to show PC + Mobile breakdown + Shorts/pickups, and includes a 1-tap **Sync Now** button.
+- **Zero-Poll Screen-Off Battery Mode:** Completely stops background polling the moment your phone locks and resumes only when unlocked.
+- **Unified Mobile Home Screen:** Auto-collapses Permissions & Pairing cards once set up, putting your **combined PC + Mobile visual breakdown bars**, **Today vs. Yesterday delta**, **Daily Soft Target bar**, **Shorts / Pickups / Max Binge tiles**, **Subreddits**, and **Recent Sessions** front and center.
+- **Optional 9:30 PM Nightly Reality Recap & Budget Milestone Alerts.**
+
+### Deeper Insights (PC Dashboard + Mobile)
+- **YouTube Shorts Video Counter:** Tracks exact number of individual Shorts scrolled (PC Edge + Mobile Brave) plus average seconds per Short.
+- **Subreddit Breakdown:** Breaks down Reddit time by subreddit (`r/india`, `r/developersIndia`, `Home Feed`, etc.) across both PC and Mobile.
+- **Distraction Pickups & Longest Nonstop Binge:** Exposes compulsive checking and longest continuous scroll sessions.
+- **True Wall-Clock Union & Overlap:** Never double-counts when you watch PC Shorts and browse Phone Reddit simultaneously — instead shows real wall-clock time lost plus exact dual-screen overlap.
+- **Daily Soft Target & Pace Reality Check:** Visual Green → Amber → Crimson target bar (pure tracking, no blocking) plus monthly/yearly hours projected at today's pace.
 
 ---
 
 ## Quick Start (3 Minutes)
 
-### 1. Start on Windows PC
-1. Copy `dist/TimeTruth.exe` to your PC and double-click it.
-2. When Windows Defender Firewall prompts, click **Allow access** on **Private networks**.
-3. Your live dashboard opens automatically at **`http://127.0.0.1:9867`**.
-4. Note the **Wi-Fi Address** and **6-digit Pairing PIN** printed in the console (or click **Phone & Edge Setup** inside the dashboard).
-
-#### Optional PC Flags
-```powershell
-# Custom port or fixed 6-digit PIN
-.\TimeTruth.exe -port 9867 -pin 123456
-
-# Run silently without auto-opening browser (great for Windows Startup)
-.\TimeTruth.exe -no-browser
-```
-
----
-
-### 2. Load the Edge Extension (10 Seconds — Exact YouTube Shorts Split)
-> **Why?** Windows window titles alone say `"Video title - YouTube - Microsoft Edge"`, which cannot reliably separate **YouTube Shorts** (`youtube.com/shorts/...`) from normal YouTube videos. `TimeTruth.exe` works even without this extension, and upgrades automatically to exact Shorts tracking the moment you load it.
-
-1. Open **`edge://extensions`** in Microsoft Edge.
-2. Turn on **Developer mode** (left sidebar).
-3. Click **Load unpacked** and select the **`edge-extension`** folder.
-4. Done! The dashboard badge turns green: **`Edge Ext: Exact Shorts ON`**.
-
----
-
-### 3. Install & Pair on Android
-1. Copy `dist/TimeTruth.apk` to your Android phone and install it.
-2. Open **TimeTruth** and grant permissions:
-   - **Usage Access** *(Required)* — tracks which app is active.
-   - **Brave URL & Shorts Detection (Accessibility)** *(Recommended)* — reads Brave's address bar so `reddit.com`, `youtube.com/shorts`, and regular YouTube inside Brave are tracked separately from useful browsing, and detects YouTube Shorts inside the YouTube app.
-     - *Android 13+ note:* If Android blocks enabling Accessibility for a sideloaded APK, open **Settings → Apps → TimeTruth → ⋮ (top right) → Allow restricted settings**, then return and enable Accessibility.
-   - **Live Notification** + **Allow Background** — keeps the live `"Time Burned Today"` notification updating reliably.
-3. Connect phone & PC to the **same Wi-Fi**, tap **Scan Wi-Fi**, enter the **6-digit PIN** shown on PC, tap **Test & Sync**, and tap **Start Tracking**.
-
-> **Offline-safe:** If you leave Wi-Fi or turn off your PC, your phone keeps tracking locally in SQLite and automatically syncs the backlog the moment both are back on Wi-Fi.
-
----
-
-## Key Features
-- **True Wall-Clock Math (No Double-Counting):** If you scroll YouTube Shorts on PC and Reddit on your phone *at the exact same time*, TimeTruth computes the interval union so your hero total is real wall-clock time lost — plus an **"Overlap (both screens at once)"** pill!
-- **Psychological Wording Presets:** Switch anytime between **`Time Burned`** (default), **`Time Wasted`**, **`Scroll Drain`**, **`Life Lost`**, or your own custom phrase — synced to both PC dashboard and Android live notification.
-- **Pace Reality Check & Hourly Danger Zones:** Shows monthly/yearly hours lost at today's pace, your worst hour of the day, 7-day/30-day trends, and exact session timestamps.
-- **Editable Category Rules & CSV/JSON Export:** Re-tag any app or site (`Burn` / `Neutral` / `Productive`) anytime (e.g., treat regular YouTube videos as `Neutral` while keeping `YouTube Shorts` as `Burn`) and export raw CSV/JSON data.
-- **100% Local & Private:** Data stays in `%APPDATA%\TimeTruth\data\` on your PC. The local dashboard rejects non-loopback connections (`403 Forbidden`), and Android LAN sync requires your 6-digit PIN.
-
----
-
-## OEM Background Tips (Xiaomi / OnePlus / Samsung / Vivo / Realme)
-- **Xiaomi / Redmi / POCO (MIUI / HyperOS):** App Info → Battery saver → **No restrictions** + enable **Autostart**.
-- **OnePlus / Oppo / Realme:** App Info → Battery usage → **Allow background activity**.
-- **Samsung:** App Info → Battery → **Unrestricted**.
-- **Vivo / iQOO:** App Info → Battery → **Unrestricted** + allow high background power usage.
+1. **Windows PC:** Copy `dist/TimeTruth.exe` anywhere and double-click it (allow Windows Defender Firewall on **Private networks**). It runs silently in your System Tray and opens `http://127.0.0.1:9867`. Right-click the tray icon to copy the 6-digit PIN or enable **Start Automatically with Windows**.
+2. **Edge Extension (10 seconds):** Unzip `dist/TimeTruth-Edge-Extension.zip`, open `edge://extensions`, turn on **Developer mode**, click **Load unpacked**, and select the `edge-extension` folder.
+3. **Android:** Install `dist/TimeTruth.apk`, grant **Usage Access** + **Accessibility** (*Android 13+: Settings → Apps → TimeTruth → ⋮ → Allow restricted settings* first if greyed out) + **Notifications** + **Allow Background**, tap **Scan Wi-Fi**, enter the 6-digit PIN, tap **Test & Sync**, and hit **Start Tracking**.
 
 ---
 
@@ -77,7 +49,7 @@
 ```bash
 cd pc-windows
 go test -v ./...
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../dist/TimeTruth.exe .
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-H=windowsgui -s -w" -o ../dist/TimeTruth.exe .
 ```
 
 ### Android App (`android-app/`)

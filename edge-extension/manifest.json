@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TimeTruth — Edge Shorts & Site Tracker",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Sends only the active tab URL & title locally to TimeTruth.exe on 127.0.0.1 so YouTube Shorts is tracked separately from regular YouTube. 100% offline & local.",
   "permissions": [
     "tabs",
